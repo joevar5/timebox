@@ -93,6 +93,9 @@
             <button onclick="enableNotifications()" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Turn on Mac notifications" aria-label="Turn on Mac notifications">
                 <i data-lucide="bell" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i>
             </button>
+            <button onclick="exportTasks()" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Export tasks (JSON backup)" aria-label="Export tasks"><i data-lucide="download" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i></button>
+            <button onclick="document.getElementById('import-file').click()" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Import tasks (replaces current)" aria-label="Import tasks"><i data-lucide="upload" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i></button>
+            <input id="import-file" type="file" accept="application/json,.json" hidden onchange="importTasks(this)">
             <button id="theme-toggle" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Toggle Theme">
                 <i data-lucide="moon" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted" id="theme-toggle-icon"></i>
             </button>

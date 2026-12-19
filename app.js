@@ -129,7 +129,32 @@ function saveState() {
         localStorage.setItem('cf_plain_tasks', JSON.stringify(state.tasks));
     } catch (err) {
         console.error("Local storage save fail:", err);
+        showToast('Could not save: browser storage is full or blocked. Use Export to back up your tasks.');
     }
+}
+
+// BACKUP: tasks <-> JSON file
+function exportTasks() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(state.tasks, null, 2)], { type: 'application/json' }));
+    a.download = `timebox-${getTodayDateString()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+}
+
+async function importTasks(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    try {
+        const data = JSON.parse(await file.text());
+        const ok = Array.isArray(data) && data.every(t => t && typeof t.id === 'string' && typeof t.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date));
+        if (!ok) throw new Error('not a Timebox export');
+        if (!confirm(`Replace your ${state.tasks.length} tasks with ${data.length} from this file?`)) return;
+        state.tasks = data.map(normalizeTask);
+        saveState();
+        renderApp();
+    } catch (e) { showToast("Couldn't import: " + e.message); }
 }
 
 // VIEW SWITCHING
@@ -608,6 +633,11 @@ function handleModalSubmit(e) {
     const endMin = end === '00:00' ? 24 * 60 : end && toMin(end);
     endInput.setCustomValidity(start && end && endMin <= toMin(start) ? 'End time must be after start time' : '');
     if (!endInput.reportValidity()) return;
+    // manual scheduling may overlap; ask first (the auto-scheduler never does)
+    if (start) {
+        const s0 = toMin(start), s1 = end ? endMin : s0 + (task?.duration || 1) * 60;
+        if (busyRanges(v('form-date'), taskId).some(([b0, b1]) => s0 < b1 && b0 < s1) && !confirm('This overlaps another task. Save anyway?')) return;
+    }
     if (!task) state.tasks.push(task = normalizeTask({ id: 'pt-' + Date.now(), hoursSpent: 0, completed: false }));
     moveTask(task, v('form-date'), v('form-time'));
     for (const [key, id] of Object.entries(FORM_FIELDS)) task[key] = v(id);
