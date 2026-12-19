@@ -846,8 +846,9 @@ function dropOnGrid(e) {
     const task = drag && state.tasks.find(t => t.id === drag.id);
     if (!task) return;
     const rows = document.getElementById('calendar-body-rows');
-    const rowH = rows.offsetHeight / HOURLY_SLOTS.length;
-    const y = e.clientY - drag.offset - rows.getBoundingClientRect().top;
+    const box = rows.getBoundingClientRect(); // on-screen size, so it stays right when the page is zoomed
+    const rowH = box.height / HOURLY_SLOTS.length;
+    const y = e.clientY - drag.offset - box.top;
     const maxSlot = Math.max(0, Math.floor((HOURLY_SLOTS.length - (task.duration || 1)) * 2));
     const slot = Math.min(Math.max(Math.round(y / rowH * 2), 0), maxSlot); // snap to 30 min
     moveTask(task, toDateStr(state.currentDate), toHHMM(6 * 60 + slot * 30));

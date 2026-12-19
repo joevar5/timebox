@@ -109,3 +109,6 @@ input:focus {
 .rot { filter: grayscale(.55) sepia(.3); transform: rotate(-.5deg); }
 .nb-card.rot { border-style: dashed; }
 .rot .rot-ask { filter: none; }
+
+/* Page size: bump this to make everything larger or smaller (fonts, icons and spacing scale together) */
+html { zoom: 1.1; }
