@@ -113,6 +113,8 @@ function loadState() {
         state.tasks = (storedTasks ? JSON.parse(storedTasks) : DEFAULT_TASKS).map(normalizeTask);
     } catch (err) {
         console.error("Local storage load fail, using mock entries:", err);
+        // keep the unreadable data so the next save doesn't destroy it
+        try { localStorage.setItem('cf_plain_tasks_corrupt', localStorage.getItem('cf_plain_tasks')); } catch (e) {}
         state.tasks = DEFAULT_TASKS.map(normalizeTask);
     }
 }
@@ -537,7 +539,7 @@ function renderProductivitySidePanel() {
                 <div class="flex items-start justify-between gap-2">
                     <span class="text-xs font-semibold text-plain-text-main dark:text-plain-dark-text-main flex items-center gap-1.5 leading-snug">
                         <i data-lucide="check" class="w-3.5 h-3.5 text-green-500 flex-shrink-0"></i>
-                        ${task.title}
+                        ${esc(task.title)}
                     </span>
                     <span class="text-[10px] font-mono text-plain-text-muted dark:text-plain-dark-text-muted font-bold select-none whitespace-nowrap bg-gray-100 dark:bg-plain-dark-border px-1">
                         ${task.duration || task.hoursSpent}h
