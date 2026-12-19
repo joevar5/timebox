@@ -1,0 +1,92 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const L = require('./logic.js');
+
+const NOW = new Date(2026, 11, 21, 10, 10); // Mon 21 Dec 2026, 10:10 local
+const task = (o) => L.normalizeTask({ id: 'x' + Math.random(), title: 't', date: '2026-12-21', time: '', completed: false, ...o });
+
+test('parseTitleDuration', () => {
+    assert.deepEqual(L.parseTitleDuration('Audit, 1.5h'), { title: 'Audit', hours: 1.5 });
+    assert.deepEqual(L.parseTitleDuration('Audit 2h'), { title: 'Audit', hours: 2 });
+    assert.deepEqual(L.parseTitleDuration('Just a title'), { title: 'Just a title', hours: 1 });
+});
+
+test('esc blocks HTML injection', () => {
+    assert.equal(L.esc('<img src=x onerror="a">'), '&lt;img src=x onerror=&quot;a&quot;&gt;');
+});
+
+test('dueStatus', () => {
+    assert.equal(L.dueStatus({ dueDate: '2026-12-20' }, '2026-12-21'), 'overdue');
+    assert.equal(L.dueStatus({ dueDate: '2026-12-21' }, '2026-12-21'), 'today');
+    assert.equal(L.dueStatus({ dueDate: '2026-12-22' }, '2026-12-21'), '');
+    assert.equal(L.dueStatus({ dueDate: '2026-12-20', completed: true }, '2026-12-21'), '');
+});
+
+test('findFreeSlot skips busy ranges and past time today', () => {
+    // now 10:10 -> day starts 10:30; 10:30-12:00 busy -> first 1h gap is 12:00
+    const tasks = [task({ time: '10:30', duration: 1.5 })];
+    assert.equal(L.findFreeSlot(tasks, '2026-12-21', 1, null, NOW), '12:00');
+    assert.equal(L.findFreeSlot([], '2026-12-22', 1, null, NOW), '06:00'); // other day starts at 06:00
+    assert.equal(L.findFreeSlot(tasks, '2026-12-21', 1, tasks[0].id, NOW), '10:30'); // ignoring itself
+});
+
+test('findNextFreeSlot rolls to the next day when today is full', () => {
+    const tasks = [task({ time: '10:30', duration: 13.5 })]; // 10:30-24:00
+    assert.deepEqual(L.findNextFreeSlot(tasks, 1, null, NOW), { date: '2026-12-22', time: '06:00' });
+});
+
+test('honest hours pad only after enough ratings and >10% overrun', () => {
+    const rated = n => Array.from({ length: n }, () => task({ duration: 1, actualHours: 2 }));
+    assert.equal(L.honestFactor(rated(2)), null);
+    assert.equal(L.honestFactor(rated(3)), 2);
+    assert.equal(L.padHours(1, 2), 2);
+    assert.equal(L.padHours(1, 1.05), 1);
+    assert.equal(L.padHours(1, null), 1);
+});
+
+test('moveTask counts only pushes later', () => {
+    const t = task({ date: '2026-12-21', time: '10:00' });
+    L.moveTask(t, '2026-12-22', '10:00'); assert.equal(t.moves, 1);
+    L.moveTask(t, '2026-12-21', '09:00'); assert.equal(t.moves, 1); // earlier: no rot
+    const u = task({ time: '' });
+    L.moveTask(u, '2026-12-25', '09:00'); assert.equal(u.moves, 0); // unscheduled -> scheduled isn't a push
+});
+
+test('compareTasks: open first, soonest due, then priority', () => {
+    const a = task({ dueDate: '2026-12-22', priority: 'Low' }), b = task({ dueDate: '2026-12-22', priority: 'Urgent' });
+    const c = task({ completed: true }), d = task({ dueDate: '2026-12-21' });
+    assert.deepEqual([c, a, b, d].sort(L.compareTasks), [d, b, a, c]);
+});
+
+test('dayMetrics', () => {
+    const tasks = [
+        task({ time: '09:00', duration: 1, completed: true }),
+        task({ time: '11:00', duration: 2 }),
+        task({ time: '', dueDate: '2026-12-20' }),
+    ];
+    const m = L.dayMetrics(tasks, '2026-12-21', NOW);
+    assert.equal(m.total, 3); assert.equal(m.done, 1);
+    assert.equal(m.hoursDone, 1); assert.equal(m.hoursPlanned, 2); assert.equal(m.hoursFree, 15);
+    assert.equal(m.overdue, 1); assert.equal(m.unscheduled, 1);
+    assert.equal(m.next.time, '11:00'); assert.equal(m.nextMinutes, 50);
+});
+
+test('focusSnapshot: running block, next block, and what fits the gap', () => {
+    const now = new Date(2026, 11, 21, 11, 30);
+    const run = task({ time: '11:00', duration: 1 }), next = task({ time: '14:00' }), loose = task({ title: 'loose', duration: 1 });
+    const s = L.focusSnapshot([run, next, loose], now);
+    assert.equal(s.current, run); assert.equal(s.next, next); assert.deepEqual(s.canDo, []);
+    assert.equal(s.secsLeft, 30 * 60);
+    const idle = L.focusSnapshot([next, loose], new Date(2026, 11, 21, 12, 0));
+    assert.deepEqual(idle.canDo, [loose]); assert.equal(idle.gapMins, 120);
+});
+
+test('costOfYes says where a task lands', () => {
+    assert.match(L.costOfYes([], 1, true, NOW), /^Lands today 10:30–11:30\. Leaves 12\.5h free today\.$/);
+    assert.match(L.costOfYes([], 1, false, NOW), /^Goes to your unscheduled list/);
+});
+
+test('normalizeTask fills defaults and maps legacy fields', () => {
+    const t = L.normalizeTask({ id: 'a', title: 'Old', date: '2026-12-21', hoursSpent: 2, completed: true });
+    assert.equal(t.duration, 2); assert.equal(t.status, 'Completed'); assert.equal(t.priority, 'Medium');
+});

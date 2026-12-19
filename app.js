@@ -584,8 +584,7 @@ function handleModalSubmit(e) {
 // actions: [{ label, fn }] shown as buttons; clicking one runs it and closes the toast
 function showToast(text, actions = []) {
     const el = document.createElement('div');
-    el.className = 'nb-card px-4 py-3 text-sm font-bold flex items-start gap-3';
-    el.style.fontFamily = 'Fredoka, system-ui, sans-serif';
+    el.className = 'nb-card shadow-lg px-4 py-3 text-sm font-medium flex items-start gap-3';
     el.innerHTML = `<div class="flex-1"><span>${esc(text)}</span>${actions.length ? '<div class="flex flex-wrap gap-1.5 mt-2"></div>' : ''}</div><button aria-label="Dismiss" class="font-bold">✕</button>`;
     el.querySelector(':scope > button').onclick = () => el.remove();
     actions.forEach(a => {
@@ -953,15 +952,14 @@ function fitPip() {
 
 const PIP_CSS = `
 * { box-sizing: border-box; }
-body { margin: 0; padding: 12px; font: 500 13px/1.3 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; color: #111;
-  background: #fffbea radial-gradient(#e8dfc0 1px, transparent 1px) 0 0 / 16px 16px; }
-body.dark { color: #ececf1; background: #0f0f11 radial-gradient(#25252b 1px, transparent 1px) 0 0 / 16px 16px; }
+body { margin: 0; padding: 12px; font: 400 13px/1.3 system-ui, -apple-system, sans-serif; color: #111; background: #fafafa; }
+body.dark { color: #eee; background: #121212; }
 .top { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .ring { position: relative; width: 72px; height: 72px; flex-shrink: 0; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 7; }
-.ring .bg { stroke: #e8dfc0; } .dark .ring .bg { stroke: #2a2a31; }
-.ring .fg { stroke: #5b5fc7; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
+.ring .bg { stroke: #eaeaea; } .dark .ring .bg { stroke: #2d2d2d; }
+.ring .fg { stroke: #0043ce; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 .free .ring .fg { stroke: #43d692; }
 .ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 15px ui-monospace, monospace; }
 .head { min-width: 0; }
@@ -969,18 +967,17 @@ body.dark { color: #ececf1; background: #0f0f11 radial-gradient(#25252b 1px, tra
 .title { font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub { font-size: 12px; opacity: .7; }
 .row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-button { font: inherit; font-weight: 700; color: #111; background: #fff; border: 2px solid #111; border-radius: 10px; box-shadow: 2px 2px 0 #111;
-  padding: 4px 10px; cursor: pointer; transition: transform .08s, box-shadow .08s; }
-button:active { transform: translate(2px,2px); box-shadow: none; }
-button:focus-visible { outline: 3px solid #a0c4ff; outline-offset: 2px; }
-.dark button { border-color: #000; box-shadow: 2px 2px 0 #000; }
-button.go { background: #caffbf; } button.y { background: #fdffb6; } button.p { background: #bdb2ff; }
+button { font: inherit; font-weight: 500; color: inherit; background: transparent; border: 1px solid #ccc; padding: 4px 10px; cursor: pointer; }
+button:hover { background: rgba(128,128,128,.15); }
+button:focus-visible { outline: 2px solid #0043ce; outline-offset: 2px; }
+.dark button { border-color: #444; }
+button.go { background: #0043ce; border-color: #0043ce; color: #fff; } button.go:hover { background: #002d9c; }
 .pick { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 6px; text-align: left; }
-.dark .pick { background: #1a1a1f; color: #ececf1; }
-.pick .dot { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #111; flex-shrink: 0; }
+.dark .pick { background: #1a1a1a; }
+.pick .dot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid rgba(0,0,0,.4); flex-shrink: 0; }
 .pick .t { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick .h { font-size: 11px; opacity: .7; }
-.tog { position: absolute; top: 6px; right: 6px; padding: 0 6px; font-size: 14px; line-height: 20px; box-shadow: none; border-width: 1.5px; background: transparent; color: inherit; opacity: .6; }
+.tog { position: absolute; top: 6px; right: 6px; padding: 0 6px; font-size: 14px; line-height: 20px; border-width: 1px; background: transparent; color: inherit; opacity: .6; }
 .tog:hover { opacity: 1; }
 #f { position: relative; }
 .head { padding-right: 22px; flex: 1; }
@@ -1031,7 +1028,7 @@ async function openFocusWindow() {
         pip = await documentPictureInPicture.requestWindow({ width: 320, height: pipMini ? 110 : 210 });
     } catch (e) { return showToast("Couldn't open the floating timer: " + e.message); }
     pip.document.title = 'Focus · Timebox';
-    pip.document.head.innerHTML = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap"><style>${PIP_CSS}</style>`;
+    pip.document.head.innerHTML = `<style>${PIP_CSS}</style>`;
     pip.document.body.innerHTML = '<div id="f" aria-live="polite"></div>';
     pip.document.body.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) FOCUS_ACTS[b.dataset.act](b.dataset.id); });
     pip.addEventListener('pagehide', () => { pip = null; });
