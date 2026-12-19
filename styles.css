@@ -1,0 +1,111 @@
+/* Custom Clean Scrollbars */
+::-webkit-scrollbar {
+    width: 4px;
+    height: 4px;
+}
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+.theme-light ::-webkit-scrollbar-thumb {
+    background: #e0e0e0;
+}
+.theme-dark ::-webkit-scrollbar-thumb {
+    background: #333333;
+}
+::-webkit-scrollbar-thumb:hover {
+    background: #999999;
+}
+
+/* Plain focus state without heavy outline */
+input:focus {
+    outline: none !important;
+    border-color: #0043ce !important;
+}
+.dark input:focus {
+    border-color: #6ea6ff !important;
+}
+
+/* Grid lines styling in plain theme */
+.calendar-cell {
+    border-bottom: 1px solid #eaeaea;
+    border-right: 1px solid #eaeaea;
+    transition: background-color 0.1s ease;
+}
+.dark .calendar-cell {
+    border-bottom: 1px solid #2d2d2d;
+    border-right: 1px solid #2d2d2d;
+}
+
+/* Cell input field styles */
+.inline-cell-input {
+    width: 100%;
+    height: 100%;
+    background: transparent;
+    border: none;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-family: inherit;
+}
+
+/* Red Time Indicator Line transitions */
+#time-indicator {
+    transition: top 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* View switcher tabs */
+.view-tab { color: #666; }
+.view-tab.active { background: #111; color: #fff; }
+.dark .view-tab.active { background: #eee; color: #111; }
+[hidden] { display: none !important; }
+
+/* ===== Neobrutalist task board ===== */
+.nb-board { font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; background: #fffbea radial-gradient(#e8dfc0 1px, transparent 1px) 0 0 / 18px 18px; color: #111; }
+.bubble { font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; font-weight: 700; text-shadow: 3px 3px 0 #ffadad; }
+.nb-card { background: #fff; color: #111; border: 2.5px solid #111; border-radius: 14px; box-shadow: 4px 4px 0 #111; }
+.nb-btn { border: 2px solid #111; border-radius: 10px; box-shadow: 3px 3px 0 #111; font-weight: 700; padding: .35rem .9rem; background: #ffd6a5; color: #111; transition: transform .08s, box-shadow .08s; }
+.nb-btn:active { transform: translate(3px,3px); box-shadow: none; }
+.nb-input { border: 2px solid #111 !important; border-radius: 10px; padding: .4rem .7rem; background: #fff; color: #111; }
+.nb-check { appearance: none; width: 22px; height: 22px; border: 2.5px solid #111; border-radius: 50%; background: #fff; cursor: pointer; flex-shrink: 0; }
+.nb-check:checked { background: #caffbf radial-gradient(circle, #111 32%, transparent 36%); }
+.nb-check:focus-visible, .nb-btn:focus-visible { outline: 3px solid #a0c4ff; outline-offset: 2px; }
+.nb-pill { border: 2px solid #111; border-radius: 999px; padding: 0 .55rem; font-size: 11px; font-weight: 700; }
+
+/* Teams-style timetable events */
+.tt-event { background: #e8ebfa; border-left: 4px solid #5b5fc7; border-radius: 4px; color: #242424; box-shadow: 0 1px 2px rgba(0,0,0,.14); cursor: grab; }
+.tt-event:active { cursor: grabbing; }
+.dark .tt-event { background: #2f2f4a; border-left-color: #7f85f5; color: #eee; }
+.tt-done { background: #f0f0f0; border-left-color: #9e9e9e; color: #777; }
+.dark .tt-done { background: #262626; border-left-color: #555; color: #888; }
+
+/* "View" from the task list: pulse the task's block on the timetable */
+@keyframes tt-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(91,95,199,0); } 50% { box-shadow: 0 0 0 4px rgba(91,95,199,.55); } }
+.tt-highlight { animation: tt-pulse .85s ease-in-out 3; background: #fff3b0 !important; z-index: 20 !important; transition: background .4s; }
+.dark .tt-highlight { background: #4a4a2a !important; }
+
+/* ===== Task board, dark mode: soft graphite surfaces, black offset shadows, muted pastels ===== */
+.dark .nb-board { background: #0f0f11 radial-gradient(#25252b 1px, transparent 1px) 0 0 / 18px 18px; color: #ececf1; }
+.dark .bubble { color: #f5f5f7; text-shadow: 3px 3px 0 #b5536b; }
+.dark .nb-card { background: #1a1a1f; color: #ececf1; border-color: #34343c; box-shadow: 4px 4px 0 #000; }
+.dark .nb-card:hover { border-color: #4a4a55; }
+.dark #quick-add { background: #19180f !important; border-color: #7d7640; box-shadow: 4px 4px 0 #4a4520; }
+.dark .nb-input { background: #111114; color: #ececf1; border-color: #3a3a44 !important; }
+.dark .nb-input:focus { border-color: #a0c4ff !important; }
+.dark .nb-input::placeholder { color: #6e6e7a; }
+.dark .nb-check { background: transparent; border-color: #6b6b78; }
+.dark .nb-check:checked { background: #b8e6ae radial-gradient(circle, #111 32%, transparent 36%); border-color: #b8e6ae; }
+.dark .nb-btn { border-color: #000; box-shadow: 3px 3px 0 #000; filter: saturate(.8) brightness(.92); }
+.dark .nb-btn:hover { filter: none; }
+.dark .nb-pill { color: #111; border-color: #000; filter: saturate(.8) brightness(.92); }
+.dark .nb-pill:not([style]) { background: #26262d; color: #d6d6de; border-color: #3a3a44; filter: none; }
+
+/* "Block" dropdown on task cards */
+.block-menu > summary { list-style: none; }
+.block-menu > summary::-webkit-details-marker { display: none; }
+.nb-menu-item { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .45rem .6rem; border-radius: 8px; font-weight: 700; font-size: 13px; text-align: left; }
+.nb-menu-item:hover, .nb-menu-item:focus-visible { background: #f1efe6; outline: none; }
+.dark .nb-menu-item:hover, .dark .nb-menu-item:focus-visible { background: #2a2a31; }
+
+/* Rot meter: a task pushed ROT_AT+ times wilts until you decide on it */
+.rot { filter: grayscale(.55) sepia(.3); transform: rotate(-.5deg); }
+.nb-card.rot { border-style: dashed; }
+.rot .rot-ask { filter: none; }
