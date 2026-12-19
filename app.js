@@ -1,7 +1,7 @@
 // All UI events are wired through data-* attributes and one dispatcher (see ACTIONS at the bottom),
 // so nothing here needs to be global. Pure logic lives in logic.js.
 (() => {
-const { toDateStr, getTodayDateString, getTomorrowDateString, normalizeTask, TASK_DEFAULTS, esc, toMin, toHHMM, fmtH,
+const { toDateStr, getTodayDateString, normalizeTask, TASK_DEFAULTS, esc, toMin, toHHMM, fmtH,
     dueStatus, parseTitleDuration, DAY_WINDOW_H, dayMetrics, busyRanges, findFreeSlot, findNextFreeSlot, dayName,
     ROT_AT, moveTask, HONEST_MIN, honestFactor, padHours, costOfYes, compareTasks, focusSnapshot } = TimeboxLogic;
 
@@ -9,35 +9,9 @@ const { toDateStr, getTodayDateString, getTomorrowDateString, normalizeTask, TAS
 const DEFAULT_TASKS = [
     {
         id: "pt-01",
-        title: "Incorporate minimalist design principles",
+        title: "Sample task: click to edit, tick to complete, or delete me",
         date: getTodayDateString(),
         time: "09:00",
-        hoursSpent: 1.5,
-        completed: true,
-        notes: "Learned that removing unnecessary boxes, cards, and metadata drastically improves layout clarity and loading speeds."
-    },
-    {
-        id: "pt-02",
-        title: "Build inline fast-adding for calendar cells",
-        date: getTodayDateString(),
-        time: "11:00",
-        hoursSpent: 2,
-        completed: true,
-        notes: "Wired direct input rendering. Pressing enter parses durations like 'Audit, 1.5h' directly into scheduler states."
-    },
-    {
-        id: "pt-03",
-        title: "Integrate achievements ledger logging",
-        date: getTodayDateString(),
-        time: "14:00",
-        hoursSpent: 3.5,
-        completed: false
-    },
-    {
-        id: "pt-04",
-        title: "Verify monochrome styling constraints",
-        date: getTomorrowDateString(),
-        time: "10:00",
         hoursSpent: 1,
         completed: false
     }
