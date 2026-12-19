@@ -5,49 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Timebox by joevar</title>
     
-    <!-- IBM Plex Sans & Mono fonts from IBM CDN -->
-    <link rel="stylesheet" href="https://1.www.s81c.com/common/carbon/plex/sans.css">
-    <link rel="stylesheet" href="https://1.www.s81c.com/common/carbon/plex/mono.css">
-    
-    <!-- Tailwind CSS with custom configuration for Plain Minimalist Style -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['"IBM Plex Sans"', 'Helvetica Neue', 'Arial', 'sans-serif'],
-                        mono: ['"IBM Plex Mono"', 'Courier New', 'monospace'],
-                    },
-                    colors: {
-                        // Plain monochrome & minimal design palette (Reference: todo.uiineed.com)
-                        plain: {
-                            'bg': '#fafafa',
-                            'card': '#ffffff',
-                            'border': '#eaeaea',
-                            'text-main': '#111111',
-                            'text-muted': '#666666',
-                            'text-light': '#999999',
-                            'accent': '#0043ce', // Subtle deep IBM Blue
-                            'accent-hover': '#002d9c',
-                            
-                            // Dark mode plain palette
-                            'dark-bg': '#121212',
-                            'dark-card': '#1a1a1a',
-                            'dark-border': '#2d2d2d',
-                            'dark-text-main': '#eeeeee',
-                            'dark-text-muted': '#aaaaaa',
-                            'dark-text-light': '#666666',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-
-    <!-- Lucide Icons -->
-    <script src="https://unpkg.com/lucide@0.469.0"></script>
+    <!-- Everything is self-hosted: Tailwind is prebuilt (npm run build), fonts and icons live in vendor/ -->
+    <link rel="stylesheet" href="vendor/fonts.css">
+    <link rel="stylesheet" href="tailwind.css">
+    <script src="vendor/lucide.min.js"></script>
 
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
     <link rel="stylesheet" href="styles.css">
