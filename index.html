@@ -33,7 +33,8 @@
         }
     </script>
 
-    <script src="https://unpkg.com/lucide@0.469.0"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
 
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap">
     <link rel="stylesheet" href="styles.css">
@@ -79,9 +80,6 @@
             <button data-click="enableNotifications" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Turn on Mac notifications" aria-label="Turn on Mac notifications">
                 <i data-lucide="bell" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i>
             </button>
-            <button data-click="exportTasks" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Export tasks (JSON backup)" aria-label="Export tasks"><i data-lucide="download" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i></button>
-            <button data-click="pickImport" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Import tasks (replaces current)" aria-label="Import tasks"><i data-lucide="upload" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i></button>
-            <input id="import-file" type="file" accept="application/json,.json" hidden data-change="importTasks">
             <button id="theme-toggle" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Toggle Theme">
                 <i data-lucide="moon" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted" id="theme-toggle-icon"></i>
             </button>
@@ -139,7 +137,7 @@
             
             <!-- Minimal Instruction Tips (Inspired by Sample site) -->
             <div class="mt-4 flex items-center justify-between text-[11px] text-plain-text-light dark:text-plain-dark-text-light px-1 select-none font-mono">
-                <span class="flex items-center gap-1.5"><i data-lucide="info" class="w-3.5 h-3.5"></i> Click any hourly cell to add a task inline (e.g. Audit, 1.5h). Enter to save. Tick the box to complete.</span>
+                <span class="flex items-center gap-1.5"><i data-lucide="info" class="w-3.5 h-3.5"></i> Click any hourly cell block on Microsoft Teams Schedule to write tasks inline. Enter to save. Tick completed items!</span>
                 <span>Stored in browser</span>
             </div>
         </main>
@@ -240,7 +238,7 @@
             <!-- Footer authorship matching referred model -->
             <div class="pt-6 border-t border-plain-border dark:border-plain-dark-border text-[10px] text-plain-text-light dark:text-plain-dark-text-light flex flex-col gap-1 font-mono select-none">
                 <span class="font-bold flex items-center gap-1"><i data-lucide="terminal" class="w-3.5 h-3.5"></i> Timebox by joevar</span>
-                <span>Click a task to edit it, tick the box to complete it, or click an empty cell to add one.</span>
+                <span>Double-click items to modify, check checkboxes to complete, or click clean cells to create inline instantly.</span>
             </div>
 
         </aside>

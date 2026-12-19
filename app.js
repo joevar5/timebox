@@ -101,30 +101,6 @@ function saveState() {
     }
 }
 
-// BACKUP: tasks <-> JSON file
-function exportTasks() {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(state.tasks, null, 2)], { type: 'application/json' }));
-    a.download = `timebox-${getTodayDateString()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
-}
-
-async function importTasks(input) {
-    const file = input.files[0];
-    input.value = '';
-    if (!file) return;
-    try {
-        const data = JSON.parse(await file.text());
-        const ok = Array.isArray(data) && data.every(t => t && typeof t.id === 'string' && typeof t.title === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.date));
-        if (!ok) throw new Error('not a Timebox export');
-        if (!confirm(`Replace your ${state.tasks.length} tasks with ${data.length} from this file?`)) return;
-        state.tasks = data.map(normalizeTask);
-        saveState();
-        renderApp();
-    } catch (e) { showToast("Couldn't import: " + e.message); }
-}
-
 // VIEW SWITCHING
 function showView(view) {
     document.getElementById('view-timetable').hidden = view !== 'timetable';
@@ -1055,11 +1031,10 @@ function setPieFavicon(frac) {
 // Markup says what to run: data-click="name" data-args="a|b". Also change, submit, input, keydown, focusout, dragstart, dragend, drop.
 // Handlers get (...args, element, event).
 const ACTIONS = {
-    showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, exportTasks, importTasks, openModalForNew,
+    showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, openModalForNew,
     toggleTaskCompletedStatus, deleteTaskRecord, rotAction, openInCalendar, blockTask, autoSchedule, closeModal,
     blockFromForm, renderCostOfYes, cancelInlineInput, startDragTask,
     openModalForEdit: id => openModalForEdit(id), // 2nd param is a draft, not an element
-    pickImport: () => document.getElementById('import-file').click(),
     backdropClose: (el, e) => { if (e.target === el) closeModal(); },
     cellClick: (hour, el, e) => { if (!e.target.closest('.tt-event')) activateCellInput(el, hour); },
     cellKey: (date, time, el, e) => handleInlineInputKeydown(e, el, date, time),

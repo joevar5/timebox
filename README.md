@@ -16,7 +16,6 @@ Plain HTML, CSS and JavaScript. No backend, no account. Your tasks live in your 
 - **Focus timer**: a floating always-on-top window (Chrome/Edge) with a countdown for the current block. The tab title and icon show it too.
 - **Reminders** for due dates while the page is open (browser notifications, with an in-page fallback).
 - **Block in Teams or Google Calendar** with one click, so your phone reminds you.
-- **Export / import** your tasks as a JSON file (header icons).
 - Light and dark themes.
 
 ## Run it
@@ -40,7 +39,7 @@ npm test    # unit tests for the scheduling logic (Node 20+, no install needed)
 ## Data and privacy
 
 Tasks are stored in `localStorage` in the browser you use, so they do not sync between devices.
-Use Export/Import to back up or move them. If the saved data ever cannot be read, a copy is kept
+If the saved data ever cannot be read, a copy is kept
 under the `cf_plain_tasks_corrupt` key instead of being overwritten.
 
 ## Limits
