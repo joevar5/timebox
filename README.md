@@ -21,14 +21,12 @@ Plain HTML, CSS and JavaScript. No backend, no account. Your tasks live in your 
 
 ## Run it
 
-Open `index.html` in a browser. Nothing else is needed: Tailwind CSS, icons and fonts are all included in the repo.
+Open `index.html` in a browser. It needs internet, because Tailwind, the icons and the fonts load from CDNs.
 
 ## Develop
 
 ```sh
-npm install      # dev tools only (Tailwind CLI, plus the sources of the vendored fonts/icons)
-npm run build    # rebuild tailwind.css after changing classes in index.html or app.js
-npm test         # unit tests for the scheduling logic
+npm test    # unit tests for the scheduling logic (Node 20+, no install needed)
 ```
 
 | File | What it is |
@@ -37,8 +35,7 @@ npm test         # unit tests for the scheduling logic
 | `app.js` | UI: rendering, the event dispatcher (`ACTIONS`), storage, focus timer. |
 | `logic.js` | Pure logic (dates, free-slot search, honest hours, ordering). No DOM, so it is tested directly. |
 | `logic.test.js` | Tests, run with Node's built-in test runner. |
-| `styles.css` | Hand-written styles. `tailwind.css` is generated; do not edit it. |
-| `vendor/` | Lucide icons and IBM Plex fonts, copied from npm. |
+| `styles.css` | Hand-written styles, on top of Tailwind from the CDN. |
 
 ## Data and privacy
 
