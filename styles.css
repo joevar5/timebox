@@ -58,17 +58,19 @@ input:focus {
 .dark .view-tab.active { background: #eee; color: #111; }
 [hidden] { display: none !important; }
 
-/* ===== Neobrutalist task board ===== */
-.nb-board { font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; background: #fffbea radial-gradient(#e8dfc0 1px, transparent 1px) 0 0 / 18px 18px; color: #111; }
-.bubble { font-family: 'Fredoka', 'Arial Rounded MT Bold', system-ui, sans-serif; font-weight: 700; text-shadow: 3px 3px 0 #ffadad; }
-.nb-card { background: #fff; color: #111; border: 2.5px solid #111; border-radius: 14px; box-shadow: 4px 4px 0 #111; }
-.nb-btn { border: 2px solid #111; border-radius: 10px; box-shadow: 3px 3px 0 #111; font-weight: 700; padding: .35rem .9rem; background: #ffd6a5; color: #111; transition: transform .08s, box-shadow .08s; }
-.nb-btn:active { transform: translate(3px,3px); box-shadow: none; }
-.nb-input { border: 2px solid #111 !important; border-radius: 10px; padding: .4rem .7rem; background: #fff; color: #111; }
-.nb-check { appearance: none; width: 22px; height: 22px; border: 2.5px solid #111; border-radius: 50%; background: #fff; cursor: pointer; flex-shrink: 0; }
-.nb-check:checked { background: #caffbf radial-gradient(circle, #111 32%, transparent 36%); }
-.nb-check:focus-visible, .nb-btn:focus-visible { outline: 3px solid #a0c4ff; outline-offset: 2px; }
-.nb-pill { border: 2px solid #111; border-radius: 999px; padding: 0 .55rem; font-size: 11px; font-weight: 700; }
+/* ===== Task board: same minimal system as the timetable (class names kept from the old theme) ===== */
+.nb-board { background: #fafafa; color: #111; }
+.bubble { font-weight: 600; letter-spacing: -.01em; }
+.nb-card { background: #fff; color: #111; border: 1px solid #eaeaea; }
+.nb-btn { border: 1px solid #eaeaea; font-weight: 500; padding: .3rem .8rem; background: transparent !important; color: inherit; transition: background-color .1s; }
+.nb-btn:hover { background: #f3f3f3 !important; }
+.nb-primary { background: #0043ce !important; border-color: #0043ce; color: #fff; }
+.nb-primary:hover { background: #002d9c !important; }
+.nb-input { border: 1px solid #eaeaea !important; padding: .4rem .7rem; background: #fff; color: #111; }
+.nb-check { appearance: none; width: 16px; height: 16px; border: 1.5px solid #999; border-radius: 2px; background: #fff; cursor: pointer; flex-shrink: 0; }
+.nb-check:checked { background: #0043ce url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E") center / 100% no-repeat; border-color: #0043ce; }
+.nb-check:focus-visible, .nb-btn:focus-visible { outline: 2px solid #0043ce; outline-offset: 2px; }
+.nb-pill { border: 1px solid rgba(0,0,0,.12); border-radius: 2px; padding: 0 .45rem; font-size: 11px; font-weight: 500; color: #111; }
 
 /* Teams-style timetable events */
 .tt-event { background: #e8ebfa; border-left: 4px solid #5b5fc7; border-radius: 4px; color: #242424; box-shadow: 0 1px 2px rgba(0,0,0,.14); cursor: grab; }
@@ -82,30 +84,27 @@ input:focus {
 .tt-highlight { animation: tt-pulse .85s ease-in-out 3; background: #fff3b0 !important; z-index: 20 !important; transition: background .4s; }
 .dark .tt-highlight { background: #4a4a2a !important; }
 
-/* ===== Task board, dark mode: soft graphite surfaces, black offset shadows, muted pastels ===== */
-.dark .nb-board { background: #0f0f11 radial-gradient(#25252b 1px, transparent 1px) 0 0 / 18px 18px; color: #ececf1; }
-.dark .bubble { color: #f5f5f7; text-shadow: 3px 3px 0 #b5536b; }
-.dark .nb-card { background: #1a1a1f; color: #ececf1; border-color: #34343c; box-shadow: 4px 4px 0 #000; }
-.dark .nb-card:hover { border-color: #4a4a55; }
-.dark #quick-add { background: #19180f !important; border-color: #7d7640; box-shadow: 4px 4px 0 #4a4520; }
-.dark .nb-input { background: #111114; color: #ececf1; border-color: #3a3a44 !important; }
-.dark .nb-input:focus { border-color: #a0c4ff !important; }
-.dark .nb-input::placeholder { color: #6e6e7a; }
-.dark .nb-check { background: transparent; border-color: #6b6b78; }
-.dark .nb-check:checked { background: #b8e6ae radial-gradient(circle, #111 32%, transparent 36%); border-color: #b8e6ae; }
-.dark .nb-btn { border-color: #000; box-shadow: 3px 3px 0 #000; filter: saturate(.8) brightness(.92); }
-.dark .nb-btn:hover { filter: none; }
-.dark .nb-pill { color: #111; border-color: #000; filter: saturate(.8) brightness(.92); }
-.dark .nb-pill:not([style]) { background: #26262d; color: #d6d6de; border-color: #3a3a44; filter: none; }
+/* ===== Task board, dark mode ===== */
+.dark .nb-board { background: #121212; color: #eee; }
+.dark .nb-card { background: #1a1a1a; color: #eee; border-color: #2d2d2d; }
+.dark .nb-input { background: #222; color: #eee; border-color: #2d2d2d !important; }
+.dark .nb-input:focus { border-color: #6ea6ff !important; }
+.dark .nb-input::placeholder { color: #666; }
+.dark .nb-btn { border-color: #2d2d2d; }
+.dark .nb-btn:hover { background: #2d2d2d !important; }
+.dark .nb-primary { background: #0043ce !important; border-color: #0043ce; }
+.dark .nb-check { background: transparent; border-color: #666; }
+.dark .nb-pill { border-color: rgba(0,0,0,.4); filter: saturate(.8) brightness(.92); }
+.dark .nb-pill:not([style]) { background: #222; color: #ccc; border-color: #2d2d2d; filter: none; }
 
 /* "Block" dropdown on task cards */
 .block-menu > summary { list-style: none; }
 .block-menu > summary::-webkit-details-marker { display: none; }
-.nb-menu-item { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .45rem .6rem; border-radius: 8px; font-weight: 700; font-size: 13px; text-align: left; }
-.nb-menu-item:hover, .nb-menu-item:focus-visible { background: #f1efe6; outline: none; }
-.dark .nb-menu-item:hover, .dark .nb-menu-item:focus-visible { background: #2a2a31; }
+.nb-menu-item { display: flex; align-items: center; gap: .5rem; width: 100%; padding: .45rem .6rem; font-weight: 500; font-size: 13px; text-align: left; }
+.nb-menu-item:hover, .nb-menu-item:focus-visible { background: #f3f3f3; outline: none; }
+.dark .nb-menu-item:hover, .dark .nb-menu-item:focus-visible { background: #2d2d2d; }
 
 /* Rot meter: a task pushed ROT_AT+ times wilts until you decide on it */
-.rot { filter: grayscale(.55) sepia(.3); transform: rotate(-.5deg); }
+.rot { filter: grayscale(.55) sepia(.3); }
 .nb-card.rot { border-style: dashed; }
 .rot .rot-ask { filter: none; }
