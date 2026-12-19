@@ -1,3 +1,10 @@
+// All UI events are wired through data-* attributes and one dispatcher (see ACTIONS at the bottom),
+// so nothing here needs to be global. Pure logic lives in logic.js.
+(() => {
+const { toDateStr, getTodayDateString, getTomorrowDateString, normalizeTask, TASK_DEFAULTS, esc, toMin, toHHMM, fmtH,
+    dueStatus, parseTitleDuration, DAY_WINDOW_H, dayMetrics, busyRanges, findFreeSlot, findNextFreeSlot, dayName,
+    ROT_AT, moveTask, HONEST_MIN, honestFactor, padHours, costOfYes, compareTasks, focusSnapshot } = TimeboxLogic;
+
 // MOCK INITIAL TASK DATA
 const DEFAULT_TASKS = [
     {
@@ -233,7 +240,7 @@ function renderCalendarBodyRows() {
                 </div>
                 
                 <!-- Single wide Daily Column cell for this hour -->
-                <div id="slot-${hourId}" class="calendar-cell p-1.5 flex flex-row flex-wrap gap-2 items-center col-span-7 relative min-h-[54px]" onclick="activateCellInput(this, '${hour}')"></div>
+                <div id="slot-${hourId}" class="calendar-cell p-1.5 flex flex-row flex-wrap gap-2 items-center col-span-7 relative min-h-[54px]" data-click="cellClick" data-args="${hour}"></div>
             </div>
         `;
     });
@@ -274,16 +281,15 @@ function populateTasksIntoCalendarSlots() {
                 // Teams-style event block; 30-min blocks put title and time on one line
                 targetCell.innerHTML += `
                     <div data-task-id="${task.id}" class="tt-event ${done ? 'tt-done' : ''} ${!done && task.moves >= ROT_AT ? 'rot' : ''} group flex gap-2 px-2 py-1 overflow-hidden ${dur < 1 ? 'items-center' : 'items-start'}"
-                         style="${pos}" draggable="true" ondragstart="startDragTask(event, '${task.id}')" ondragend="drag = null"
-                         onclick="event.stopPropagation()">
-                        <input type="checkbox" ${done ? 'checked' : ''} onchange="toggleTaskCompletedStatus('${task.id}')"
+                         style="${pos}" draggable="true" data-dragstart="startDragTask" data-args="${task.id}" data-dragend="clearDrag">
+                        <input type="checkbox" ${done ? 'checked' : ''} data-change="toggleTaskCompletedStatus" data-args="${task.id}"
                                class="w-3.5 h-3.5 mt-0.5 cursor-pointer flex-shrink-0" aria-label="Complete ${esc(task.title)}">
-                        <div class="min-w-0 flex-1 cursor-pointer ${dur < 1 ? 'flex items-baseline gap-2' : ''}" onclick="openModalForEdit('${task.id}')">
+                        <div class="min-w-0 flex-1 cursor-pointer ${dur < 1 ? 'flex items-baseline gap-2' : ''}" data-click="openModalForEdit" data-args="${task.id}">
                             <div class="text-xs font-semibold truncate ${done ? 'line-through' : ''}">${!done && task.moves >= ROT_AT ? `<span title="Pushed ${task.moves}× — decide on the Tasks board">🥀</span> ` : ''}${esc(task.title)}</div>
                             <div class="text-[10px] opacity-75 whitespace-nowrap flex items-center gap-1">${when} · <span class="inline-block w-2 h-2 rounded-full border border-black/40" style="background:${PRIORITY_COLORS[task.priority]}"></span>${esc(task.priority)}</div>
                             ${dur >= 1.5 && task.notes ? `<p class="text-[10px] opacity-75 mt-1 line-clamp-2">${esc(task.notes)}</p>` : ''}
                         </div>
-                        <button onclick="deleteTaskRecord('${task.id}')" class="opacity-0 group-hover:opacity-100 hover:text-red-500 flex-shrink-0" title="Remove" aria-label="Delete ${esc(task.title)}">
+                        <button data-click="deleteTaskRecord" data-args="${task.id}" class="opacity-0 group-hover:opacity-100 hover:text-red-500 flex-shrink-0" title="Remove" aria-label="Delete ${esc(task.title)}">
                             <i data-lucide="trash" class="w-3.5 h-3.5"></i>
                         </button>
                     </div>`;
@@ -305,8 +311,7 @@ function activateCellInput(cell, hour) {
     const inputHTML = `
         <input type="text" class="inline-cell-input bg-transparent text-xs outline-none border-none text-plain-text-main dark:text-plain-dark-text-main font-sans w-full"
                placeholder="Schedule task slot (e.g. Audit, 1.5h)..." 
-               onkeydown="handleInlineInputKeydown(event, this, '${dateStr}', '${hour}')"
-               onblur="cancelInlineInput(this)">
+               data-keydown="cellKey" data-args="${dateStr}|${hour}" data-focusout="cancelInlineInput">
     `;
     cell.innerHTML = inputHTML;
     const input = cell.querySelector('.inline-cell-input');
@@ -517,7 +522,7 @@ const FORM_FIELDS = { title: 'form-title', description: 'form-description', prio
 // "New task": same drawer, empty form, prefilled with the viewed day and its first free slot
 function openModalForNew() {
     const date = toDateStr(state.currentDate);
-    openModalForEdit(null, normalizeTask({ id: '', title: '', date, time: findFreeSlot(date, 1) || '', duration: 1, completed: false }));
+    openModalForEdit(null, normalizeTask({ id: '', title: '', date, time: findFreeSlot(state.tasks, date, 1) || '', duration: 1, completed: false }));
 }
 
 function openModalForEdit(taskId, draft) {
@@ -559,7 +564,7 @@ function handleModalSubmit(e) {
     // manual scheduling may overlap; ask first (the auto-scheduler never does)
     if (start) {
         const s0 = toMin(start), s1 = end ? endMin : s0 + (task?.duration || 1) * 60;
-        if (busyRanges(v('form-date'), taskId).some(([b0, b1]) => s0 < b1 && b0 < s1) && !confirm('This overlaps another task. Save anyway?')) return;
+        if (busyRanges(state.tasks, v('form-date'), taskId).some(([b0, b1]) => s0 < b1 && b0 < s1) && !confirm('This overlaps another task. Save anyway?')) return;
     }
     if (!task) state.tasks.push(task = normalizeTask({ id: 'pt-' + Date.now(), hoursSpent: 0, completed: false }));
     moveTask(task, v('form-date'), v('form-time'));
@@ -650,7 +655,7 @@ function autoSchedule(taskId) {
     const task = state.tasks.find(t => t.id === taskId);
     if (!task) return false;
     applyHonestPad(task);
-    const slot = findNextFreeSlot(task.duration || 1, task.id);
+    const slot = findNextFreeSlot(state.tasks, task.duration || 1, task.id);
     if (!slot) { alert(`No free ${task.duration}h slot in the next 30 days.`); return false; }
     moveTask(task, slot.date, slot.time);
     saveState();
@@ -660,7 +665,6 @@ function autoSchedule(taskId) {
 
 // ==================== ROT METER ====================
 // Counts how often an already-scheduled task gets pushed later; at ROT_AT it wilts and asks for a decision
-const ROT_AT = 3;
 function rotAction(taskId, kind) {
     const t = state.tasks.find(x => x.id === taskId);
     if (!t) return;
@@ -703,7 +707,7 @@ function setActualHours(taskId, h) {
 function renderCostOfYes() {
     const el = document.getElementById('qa-cost');
     el.textContent = document.getElementById('qa-title').value.trim()
-        ? costOfYes(parseFloat(document.getElementById('qa-duration').value), document.getElementById('qa-auto').checked) : '';
+        ? costOfYes(state.tasks, parseFloat(document.getElementById('qa-duration').value), document.getElementById('qa-auto').checked) : '';
 }
 
 function addQuickTask(e) {
@@ -721,7 +725,7 @@ function addQuickTask(e) {
     const msg = document.getElementById('qa-msg');
     const auto = document.getElementById('qa-auto').checked;
     if (auto) applyHonestPad(task);
-    const slot = auto && findNextFreeSlot(task.duration);
+    const slot = auto && findNextFreeSlot(state.tasks, task.duration);
     if (slot) Object.assign(task, slot);
     const padded = task.estimate ? ` (padded ${fmtH(task.estimate)} → ${fmtH(task.duration)} to your real pace)` : '';
     msg.textContent = slot ? `Booked "${title}" ${dayName(task.date)} at ${task.time}${padded}` : `Added "${title}" (unscheduled)`;
@@ -816,9 +820,9 @@ function renderTaskBoard() {
 function taskCardHtml(t) {
     return `
         <div class="nb-card p-3 flex flex-wrap items-center gap-3 ${t.completed ? 'opacity-60' : ''} ${!t.completed && t.moves >= ROT_AT ? 'rot' : ''}">
-            <input type="checkbox" class="nb-check" ${t.completed ? 'checked' : ''} onchange="toggleTaskCompletedStatus('${t.id}')" aria-label="Complete ${esc(t.title)}">
+            <input type="checkbox" class="nb-check" ${t.completed ? 'checked' : ''} data-change="toggleTaskCompletedStatus" data-args="${t.id}" aria-label="Complete ${esc(t.title)}">
             <div class="flex-1 min-w-0">
-                <button class="font-bold block max-w-full text-left break-words hover:underline ${t.completed ? 'line-through' : ''}" onclick="openModalForEdit('${t.id}')">${esc(t.title)}</button>
+                <button class="font-bold block max-w-full text-left break-words hover:underline ${t.completed ? 'line-through' : ''}" data-click="openModalForEdit" data-args="${t.id}">${esc(t.title)}</button>
                 <div class="text-xs flex flex-wrap gap-2 mt-1">
                     <span class="nb-pill" style="background:${PRIORITY_COLORS[t.priority] || '#fff'}">${esc(t.priority)}</span>
                     <span class="nb-pill" style="background:${t.time ? '#a0c4ff' : '#fff'}">${t.date} · ${t.time || 'unscheduled'}</span>
@@ -828,25 +832,25 @@ function taskCardHtml(t) {
                 </div>
                 ${!t.completed && t.moves >= ROT_AT ? `<div class="rot-ask text-xs mt-2 flex flex-wrap items-center gap-1.5">
                     <span>🥀 Pushed ${t.moves}×. Time to decide:</span>
-                    <button class="nb-btn text-xs !px-2 !py-0.5" style="background:#caffbf" onclick="rotAction('${t.id}', 'split')">Split</button>
-                    <button class="nb-btn text-xs !px-2 !py-0.5" style="background:#fdffb6" onclick="rotAction('${t.id}', 'shrink')">Shrink</button>
-                    <button class="nb-btn text-xs !px-2 !py-0.5" style="background:#ffadad" onclick="rotAction('${t.id}', 'drop')">Drop</button>
+                    <button class="nb-btn text-xs !px-2 !py-0.5" style="background:#caffbf" data-click="rotAction" data-args="${t.id}|split">Split</button>
+                    <button class="nb-btn text-xs !px-2 !py-0.5" style="background:#fdffb6" data-click="rotAction" data-args="${t.id}|shrink">Shrink</button>
+                    <button class="nb-btn text-xs !px-2 !py-0.5" style="background:#ffadad" data-click="rotAction" data-args="${t.id}|drop">Drop</button>
                 </div>` : ''}
             </div>
             <div class="ml-auto grid grid-cols-[5rem_8.5rem_5rem_3rem] gap-2 [&>button]:w-full [&>button]:text-center [&>button]:whitespace-nowrap [&>button]:px-2">
-                ${t.time ? `<button class="nb-btn text-xs" style="background:#bdb2ff" onclick="openInCalendar('${t.id}')"><i data-lucide="calendar" class="w-3.5 h-3.5 inline -mt-0.5"></i> View</button>` : '<span></span>'}
+                ${t.time ? `<button class="nb-btn text-xs" style="background:#bdb2ff" data-click="openInCalendar" data-args="${t.id}"><i data-lucide="calendar" class="w-3.5 h-3.5 inline -mt-0.5"></i> View</button>` : '<span></span>'}
                 ${t.completed ? '<span></span>'
                     : t.time ? `<details class="block-menu relative">
                     <summary class="nb-btn text-xs block w-full text-center whitespace-nowrap px-2 cursor-pointer" style="background:#9bf6ff"><i data-lucide="calendar-plus" class="w-3.5 h-3.5 inline -mt-0.5"></i> Block <i data-lucide="chevron-down" class="w-3 h-3 inline -mt-0.5"></i></summary>
                     <div class="nb-card absolute right-0 mt-2 z-30 w-56 p-1.5 flex flex-col gap-0.5">
-                        <button class="nb-menu-item" onclick="blockTask('${t.id}', 'teams')">${TEAMS_ICON} In Teams</button>
-                        <button class="nb-menu-item" onclick="blockTask('${t.id}', 'google')">${GCAL_ICON} In Google Calendar</button>
+                        <button class="nb-menu-item" data-click="blockTask" data-args="${t.id}|teams">${TEAMS_ICON} In Teams</button>
+                        <button class="nb-menu-item" data-click="blockTask" data-args="${t.id}|google">${GCAL_ICON} In Google Calendar</button>
                         <p class="text-[11px] leading-snug px-2 pt-1 pb-0.5 opacity-70">Your phone reminds you before it starts.</p>
                     </div>
                 </details>`
-                    : `<button class="nb-btn text-xs" onclick="autoSchedule('${t.id}')"><i data-lucide="zap" class="w-3.5 h-3.5 inline -mt-0.5"></i> Auto-Schedule</button>`}
-                <button class="nb-btn text-xs" style="background:#fdffb6" onclick="openModalForEdit('${t.id}')"><i data-lucide="pencil" class="w-3.5 h-3.5 inline -mt-0.5"></i> Edit</button>
-                <button class="nb-btn text-xs" style="background:#ffadad" onclick="deleteTaskRecord('${t.id}')" aria-label="Delete ${esc(t.title)}"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                    : `<button class="nb-btn text-xs" data-click="autoSchedule" data-args="${t.id}"><i data-lucide="zap" class="w-3.5 h-3.5 inline -mt-0.5"></i> Auto-Schedule</button>`}
+                <button class="nb-btn text-xs" style="background:#fdffb6" data-click="openModalForEdit" data-args="${t.id}"><i data-lucide="pencil" class="w-3.5 h-3.5 inline -mt-0.5"></i> Edit</button>
+                <button class="nb-btn text-xs" style="background:#ffadad" data-click="deleteTaskRecord" data-args="${t.id}" aria-label="Delete ${esc(t.title)}"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
             </div>
         </div>`;
 }
@@ -855,8 +859,8 @@ function taskCardHtml(t) {
 // ==================== DRAG TO MOVE (Timetable) ====================
 let drag = null; // { id, offset } offset = where inside the card it was grabbed
 
-function startDragTask(e, id) {
-    drag = { id, offset: e.clientY - e.currentTarget.getBoundingClientRect().top };
+function startDragTask(id, el, e) {
+    drag = { id, offset: e.clientY - el.getBoundingClientRect().top };
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', id); // Firefox won't start a drag without data
 }
@@ -897,7 +901,6 @@ const fmtClock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 const fmtMins = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}`;
 
 function focusTick() {
-    if (typeof document.querySelector !== 'function') return; // tests
     const s = focusSnapshot(state.tasks), c = s.current;
     const pct = c ? s.secsLeft / ((c.duration || 1) * 3600) : 0;
     const title = c ? `⏱ ${Math.ceil(s.secsLeft / 60)}m · ${c.title}` : BASE_TITLE;
@@ -1047,3 +1050,32 @@ function setPieFavicon(frac) {
     if (!link) { link = document.createElement('link'); link.rel = 'icon'; document.head.append(link); }
     link.href = c.toDataURL();
 }
+
+// ==================== EVENT DISPATCH ====================
+// Markup says what to run: data-click="name" data-args="a|b". Also change, submit, input, keydown, focusout, dragstart, dragend, drop.
+// Handlers get (...args, element, event).
+const ACTIONS = {
+    showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, exportTasks, importTasks, openModalForNew,
+    toggleTaskCompletedStatus, deleteTaskRecord, rotAction, openInCalendar, blockTask, autoSchedule, closeModal,
+    blockFromForm, renderCostOfYes, cancelInlineInput, startDragTask,
+    openModalForEdit: id => openModalForEdit(id), // 2nd param is a draft, not an element
+    pickImport: () => document.getElementById('import-file').click(),
+    backdropClose: (el, e) => { if (e.target === el) closeModal(); },
+    cellClick: (hour, el, e) => { if (!e.target.closest('.tt-event')) activateCellInput(el, hour); },
+    cellKey: (date, time, el, e) => handleInlineInputKeydown(e, el, date, time),
+    clearDrag: () => { drag = null; },
+    dropOnGrid: (el, e) => dropOnGrid(e),
+    dropOnAllDay: (el, e) => dropOnAllDay(e),
+    addQuickTask: (el, e) => addQuickTask(e),
+    handleModalSubmit: (el, e) => handleModalSubmit(e),
+};
+
+['click', 'change', 'submit', 'input', 'keydown', 'focusout', 'dragstart', 'dragend', 'drop'].forEach(type =>
+    document.addEventListener(type, e => {
+        const el = e.target.closest?.(`[data-${type}]`);
+        if (!el) return;
+        const args = el.dataset.args ? el.dataset.args.split('|').map(x => x !== '' && !isNaN(x) ? +x : x) : [];
+        ACTIONS[el.getAttribute(`data-${type}`)](...args, el, e);
+    }));
+document.addEventListener('dragover', e => { if (e.target.closest?.('[data-drop]')) e.preventDefault(); });
+})();
