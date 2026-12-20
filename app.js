@@ -2,7 +2,7 @@
 // so nothing here needs to be global. Pure logic lives in logic.js.
 (() => {
 const { toDateStr, getTodayDateString, normalizeTask, TASK_DEFAULTS, esc, toMin, toHHMM, fmtH,
-    dueStatus, parseTitleDuration, DAY_WINDOW_H, dayMetrics, busyRanges, findFreeSlot, findNextFreeSlot, dayName,
+    dueStatus, parseTitleDuration, DAY_WINDOW_H, dayMetrics, busyRanges, findFreeSlot, findNextFreeSlot, isMissed, rollMissedToTomorrow, carryOverPastDays, spawnRepeats, REPEAT_LABELS, dayName,
     ROT_AT, moveTask, HONEST_MIN, honestFactor, padHours, costOfYes, compareTasks, focusSnapshot } = TimeboxLogic;
 
 // MOCK INITIAL TASK DATA
@@ -44,7 +44,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
     // Set dynamic current time indicator running interval
     // live clock-driven parts: time line + "Next up · in N min"/stats; also on returning to the tab (background timers are throttled)
-    const liveRedraw = () => { updateTimeIndicator(); renderProductivitySidePanel(); };
+    const liveRedraw = () => { if (autoPlan()) renderApp(); updateTimeIndicator(); renderProductivitySidePanel(); renderMissedBanner(); lucide.createIcons(); };
     (function onMinute() { liveRedraw(); setTimeout(onMinute, 60000 - Date.now() % 60000 + 50); })(); // wake just after each :00
     document.addEventListener('visibilitychange', () => { if (!document.hidden) liveRedraw(); });
     checkDueReminders();
@@ -164,6 +164,7 @@ function isTodayActive(d) {
 
 // GLOBAL RENDERING COORDINATOR
 function renderApp() {
+    autoPlan();
     // 1. Update calendar navigation labels
     updateCalendarLabels();
 
@@ -181,6 +182,7 @@ function renderApp() {
     document.getElementById('early-toggle').setAttribute('aria-pressed', earlyHours);
 
     renderTaskBoard();
+    renderMissedBanner();
     focusTick();
 
     // Hydrate Lucide SVG icons
@@ -378,7 +380,14 @@ function toggleTaskCompletedStatus(taskId) {
 }
 
 function deleteTaskRecord(taskId) {
-    if (confirm("Permanently delete this task record?")) {
+    const t = state.tasks.find(x => x.id === taskId);
+    if (t?.seriesId && t.repeat) {
+        if (!confirm(`"${t.title}" repeats (${REPEAT_LABELS[ruleOf(t)]}). Stop the routine and remove it from ${t.date} on? Past days stay in your history.`)) return;
+        state.tasks = state.tasks.filter(x => x.seriesId !== t.seriesId || x.date < t.date);
+        state.tasks.forEach(x => { if (x.seriesId === t.seriesId) x.repeat = false; });
+        saveState();
+        renderApp();
+    } else if (confirm("Permanently delete this task record?")) {
         state.tasks = state.tasks.filter(t => t.id !== taskId);
         saveState();
         renderApp();
@@ -501,6 +510,8 @@ function openModalForEdit(taskId, draft) {
     document.getElementById('modal-delete-btn').hidden = !!draft;
     document.getElementById('modal-task-id').value = task.id;
     for (const [key, id] of Object.entries(FORM_FIELDS)) document.getElementById(id).value = task[key] ?? '';
+    document.getElementById('form-repeat').value = task.seriesId && ruleOf(task) || '';
+    document.getElementById('form-until').value = task.seriesId && task.repeatUntil || '';
     document.getElementById('form-end').value = task.time ? toHHMM(Math.min(toMin(task.time) + (task.duration || 1) * 60, 24 * 60)) : ''; // 24:00 shows as 00:00, which submit reads as midnight
     document.getElementById('modal-delete-btn').onclick = () => { deleteTaskRecord(task.id); closeModal(); };
 
@@ -542,6 +553,7 @@ function handleModalSubmit(e) {
     for (const [key, id] of Object.entries(FORM_FIELDS)) task[key] = v(id);
     if (start) task.duration = end ? (endMin - toMin(start)) / 60 : task.duration || 1;
     task.completed = task.status === 'Completed';
+    setRepeat(task, v('form-repeat'), v('form-until'));
     saveState();
     closeModal();
     renderApp();
@@ -697,6 +709,46 @@ function autoSchedule(taskId) {
     return true;
 }
 
+// ==================== REPEATING TASKS ====================
+// On: the task (re)starts its series; later not-done copies are dropped and respawned from it, so edits carry forward.
+// Off: the series stops, its later copies go, and this one becomes a normal task.
+const ruleOf = t => t.repeat === true ? 'daily' : t.repeat; // old saves stored true
+function setRepeat(task, rule, until) {
+    if (!rule && !task.seriesId) return;
+    const later = task.seriesId ? state.tasks.filter(x => x.seriesId === task.seriesId && x.date > task.date && !x.completed) : [];
+    state.tasks = state.tasks.filter(x => !later.includes(x));
+    if (!task.seriesId) task.seriesId = task.id;
+    state.tasks.forEach(x => { if (x.seriesId === task.seriesId) Object.assign(x, { repeat: rule || false, repeatUntil: until || '' }); });
+    if (!rule) delete task.seriesId;
+}
+
+// ==================== CARRY OVER ====================
+// Runs on every render and each minute: fill in routines, carry unfinished work from earlier days to today. True if anything changed.
+function autoPlan() {
+    const moved = carryOverPastDays(state.tasks);
+    const spawned = spawnRepeats(state.tasks);
+    if (moved.length) showToast(`Carried over unfinished: ${moved.map(t => `${t.title} → ${dayName(t.date)} ${t.time}`).join(', ')}`);
+    if (moved.length || spawned.length) saveState();
+    return moved.length + spawned.length > 0;
+}
+
+function moveMissedToTomorrow() {
+    const moved = rollMissedToTomorrow(state.tasks);
+    saveState();
+    renderApp();
+    showToast(moved.length ? `Moved ${moved.length} unfinished task${moved.length > 1 ? 's' : ''} to tomorrow.` : 'No free slot found for your missed tasks.');
+}
+
+function renderMissedBanner() {
+    const missed = state.tasks.filter(t => isMissed(t)), n = missed.length;
+    const html = n ? `<div class="nb-card p-3 flex flex-wrap items-center gap-3" style="background:#ffd6a5;color:#111">
+        <span class="font-bold flex-1 flex items-center gap-2"><i data-lucide="calendar-clock" class="w-4 h-4 shrink-0"></i><span>${n} unfinished task${n > 1 ? 's' : ''} from earlier <span class="font-normal">· ${missed.map(t => esc(t.title)).join(', ')}</span>
+            <span class="block text-xs font-normal opacity-75">Still yours today. Anything you don't finish moves to tomorrow automatically at midnight.</span></span></span>
+        <button class="nb-btn text-xs" style="background:#caffbf" data-click="moveMissedToTomorrow"><i data-lucide="arrow-right" class="w-3.5 h-3.5 inline -mt-0.5"></i> Move to tomorrow now</button>
+    </div>` : '';
+    document.querySelectorAll('.missed-banner').forEach(el => { el.innerHTML = html; el.hidden = !n; });
+}
+
 // ==================== ROT METER ====================
 // Counts how often an already-scheduled task gets pushed later; at ROT_AT it wilts and asks for a decision
 function rotAction(taskId, kind) {
@@ -761,8 +813,10 @@ function addQuickTask(e) {
     if (auto) applyHonestPad(task);
     const slot = auto && findNextFreeSlot(state.tasks, task.duration);
     if (slot) Object.assign(task, slot);
+    setRepeat(task, document.getElementById('qa-repeat').value);
+    document.getElementById('qa-repeat').value = ''; // one-off by default
     const padded = task.estimate ? ` (padded ${fmtH(task.estimate)} → ${fmtH(task.duration)} to your real pace)` : '';
-    msg.textContent = slot ? `Booked "${title}" ${dayName(task.date)} at ${task.time}${padded}` : `Added "${title}" (unscheduled)`;
+    msg.textContent = (slot ? `Booked "${title}" ${dayName(task.date)} at ${task.time}${padded}` : `Added "${title}" (unscheduled)`) + (task.repeat ? `, repeating ${REPEAT_LABELS[task.repeat].toLowerCase()}` : '');
     saveState();
     renderApp();
     document.getElementById('qa-title').value = '';
@@ -836,7 +890,11 @@ const SECTIONS = [
 const sectionOf = t => t.completed ? 'done' : dueStatus(t) || (t.dueDate ? 'upcoming' : 'none');
 
 function renderTaskBoard() {
-    const list = [...state.tasks].sort(compareTasks);
+    const today = getTodayDateString();
+    // a routine shows once: its copy for today, or its next one
+    const next = {};
+    for (const t of state.tasks) if (t.seriesId && t.date >= today && !(next[t.seriesId]?.date <= t.date)) next[t.seriesId] = t;
+    const list = state.tasks.filter(t => !t.seriesId || next[t.seriesId] === t).sort(compareTasks);
     const html = SECTIONS.map(sec => {
         const items = list.filter(t => sectionOf(t) === sec.key);
         return items.length ? `
@@ -861,6 +919,7 @@ function taskCardHtml(t) {
                     <span class="nb-pill" style="background:${PRIORITY_COLORS[t.priority] || '#fff'}">${esc(t.priority)}</span>
                     <span class="nb-pill" style="background:${t.time ? '#a0c4ff' : '#fff'}">${t.date} · ${t.time || 'unscheduled'}</span>
                     <span class="nb-pill">${fmtH(t.duration)}</span>
+                    ${t.seriesId && t.repeat ? `<span class="nb-pill" style="background:#bdb2ff" title="Repeats${t.repeatUntil ? ' until ' + t.repeatUntil : ''}"><i data-lucide="repeat" class="w-3 h-3 inline -mt-0.5"></i> ${REPEAT_LABELS[ruleOf(t)]}${t.repeatUntil ? ' → ' + t.repeatUntil.slice(5) : ''}</span>` : ''}
                     ${t.dueDate ? `<span class="nb-pill" style="background:${({ overdue: '#ff8a8a', today: '#ffd6a5' })[dueStatus(t)] || '#fff'}">${dueStatus(t) === 'overdue' ? 'Overdue' : 'Due'} ${t.dueDate}</span>` : ''}
                     ${t.actualHours ? `<span class="nb-pill" title="Planned ${fmtH(t.estimate || t.duration)}">took ${fmtH(t.actualHours)}</span>` : ''}
                 </div>
@@ -1112,7 +1171,7 @@ function setPieFavicon(frac) {
 // Handlers get (...args, element, event).
 const ACTIONS = {
     showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, installApp, openModalForNew,
-    toggleTaskCompletedStatus, deleteTaskRecord, rotAction, openInCalendar, blockTask, autoSchedule, closeModal,
+    toggleTaskCompletedStatus, deleteTaskRecord, rotAction, moveMissedToTomorrow, openInCalendar, blockTask, autoSchedule, closeModal,
     blockFromForm, renderCostOfYes, toggleEarlyHours, cancelInlineInput, startDragTask,
     openModalForEdit: id => openModalForEdit(id), // 2nd param is a draft, not an element
     backdropClose: (el, e) => { if (e.target === el) closeModal(); },

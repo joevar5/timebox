@@ -56,7 +56,7 @@ function dayMetrics(tasks, dateStr, now = new Date()) {
     const hoursDone = done.reduce((h, t) => h + dur(t), 0);
     const hoursPlanned = day.filter(t => !t.completed && t.time).reduce((h, t) => h + dur(t), 0);
     const today = toDateStr(now);
-    const open = tasks.filter(t => !t.completed);
+    const open = tasks.filter(t => !t.completed && !(t.seriesId && t.date < today)); // a past day's routine copy is just skipped
     const nowMin = now.getHours() * 60 + now.getMinutes();
     const timed = day.filter(t => !t.completed && t.time).sort((a, b) => a.time.localeCompare(b.time));
     // today: the task running now or the next one; other days: the first one
@@ -127,6 +127,64 @@ function moveTask(task, date, time) {
     Object.assign(task, { date, time });
 }
 
+// ---------- carry over ----------
+// Open task whose time block has already ended (an earlier day, or today and over)
+const isMissed = (t, now = new Date()) => !t.completed && !!t.time && !t.seriesId // a routine just comes back tomorrow
+    && new Date(`${t.date}T${t.time}`).getTime() + (t.duration || 1) * 3600000 <= now.getTime();
+
+// Move tasks to `date`: same time if free and not before `fromMin`, else the first free slot from `from` on.
+// Mutates tasks; returns the ones moved.
+function rollTo(tasks, list, date, from, fromMin) {
+    list.sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+    return list.filter(t => {
+        const s = toMin(t.time), e = s + (t.duration || 1) * 60;
+        const sameFree = s >= fromMin && e <= 24 * 60 && busyRanges(tasks, date, t.id).every(([b, x]) => e <= b || s >= x);
+        const slot = sameFree ? { date, time: t.time } : findNextFreeSlot(tasks, t.duration || 1, t.id, from);
+        if (slot) moveTask(t, slot.date, slot.time);
+        return !!slot;
+    });
+}
+
+// The "Move to tomorrow" button: every missed task
+function rollMissedToTomorrow(tasks, now = new Date()) {
+    const tom = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    return rollTo(tasks, tasks.filter(t => isMissed(t, now)), toDateStr(tom), tom, 0);
+}
+
+// Automatic, from the next day on: missed tasks from earlier days come to today
+function carryOverPastDays(tasks, now = new Date()) {
+    const today = toDateStr(now);
+    return rollTo(tasks, tasks.filter(t => isMissed(t, now) && t.date < today), today, now, now.getHours() * 60 + now.getMinutes());
+}
+
+// ---------- repeating tasks ----------
+// A routine is ordinary tasks sharing a seriesId; `repeat` is 'daily' | 'weekdays' | 'weekly' (old saves: true = daily),
+// `repeatUntil` an optional last date. Copies are kept for the next REPEAT_AHEAD days, copied from the series' latest day.
+// Turning repeat off clears `repeat`, so nothing new spawns. Returns the new copies.
+const REPEAT_AHEAD = 7;
+const REPEAT_LABELS = { daily: 'Daily', weekdays: 'Weekdays', weekly: 'Weekly' };
+const dow = dateStr => new Date(dateStr + 'T00:00').getDay();
+const repeatsOn = (rule, srcDate, date) => rule === 'weekdays' ? dow(date) % 6 !== 0 : rule === 'weekly' ? dow(date) === dow(srcDate) : true;
+
+function spawnRepeats(tasks, now = new Date()) {
+    const latest = {};
+    for (const t of tasks) if (t.seriesId && (!latest[t.seriesId] || t.date > latest[t.seriesId].date)) latest[t.seriesId] = t;
+    const added = [];
+    for (const src of Object.values(latest)) {
+        const rule = src.repeat === true ? 'daily' : src.repeat;
+        if (!REPEAT_LABELS[rule]) continue;
+        for (let i = 0; i < REPEAT_AHEAD; i++) {
+            const date = toDateStr(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i));
+            if (date <= src.date || (src.repeatUntil && date > src.repeatUntil) || !repeatsOn(rule, src.date, date)) continue;
+            const copy = { ...structuredClone(src), id: `rp-${src.seriesId}-${date}`, date, completed: false, status: 'To Do', moves: 0 };
+            delete copy.actualHours;
+            added.push(copy);
+        }
+    }
+    tasks.push(...added);
+    return added;
+}
+
 // ---------- honest hours ----------
 // Your real pace: actual / estimated hours over the last 20 rated tasks; null until HONEST_MIN ratings
 const HONEST_MIN = 3;
@@ -172,7 +230,7 @@ function focusSnapshot(tasks, now = new Date()) {
     const next = timed.find(t => toMin(t.time) > nowMin);
     const gap = (next ? toMin(next.time) : 24 * 60) - nowMin;
     // unscheduled, or missed (an earlier day, or today and already over) — and short enough for the gap
-    const canDo = current ? [] : tasks.filter(t => !t.completed && dur(t) <= gap
+    const canDo = current ? [] : tasks.filter(t => !t.completed && dur(t) <= gap && !(t.seriesId && t.date < today)
         && (!t.time || t.date < today || (t.date === today && toMin(t.time) + dur(t) <= nowMin))).sort(compareTasks).slice(0, 3);
     return {
         current, next, canDo, gapMins: Math.floor(gap),
@@ -184,7 +242,7 @@ function focusSnapshot(tasks, now = new Date()) {
 return {
     toDateStr, getTodayDateString, getTomorrowDateString, TASK_DEFAULTS, normalizeTask,
     esc, toMin, toHHMM, fmtH, dueStatus, parseTitleDuration, DAY_WINDOW_H, dayMetrics,
-    busyRanges, findFreeSlot, freeHoursLeft, findNextFreeSlot, dayName, ROT_AT, moveTask,
+    busyRanges, findFreeSlot, isMissed, rollMissedToTomorrow, carryOverPastDays, spawnRepeats, REPEAT_LABELS, freeHoursLeft, findNextFreeSlot, dayName, ROT_AT, moveTask,
     HONEST_MIN, honestFactor, padHours, costOfYes, PRIORITY_ORDER, compareTasks, focusSnapshot,
 };
 });

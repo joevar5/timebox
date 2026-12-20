@@ -96,3 +96,50 @@ test('time formatting survives fractional durations (85 min = 1.4166…h)', () =
     assert.equal(L.fmtH(85 / 60), '1.4h');
     assert.equal(L.toHHMM(24 * 60), '00:00');
 });
+
+test('rollMissedToTomorrow keeps the time when free, else finds a slot', () => {
+    const tasks = [
+        task({ date: '2026-12-20', time: '16:00' }),               // missed yesterday
+        task({ date: '2026-12-21', time: '08:00' }),               // missed today (ended 09:00)
+        task({ date: '2026-12-21', time: '10:00' }),               // running now: not missed
+        task({ date: '2026-12-21', time: '06:00', completed: true }),
+        task({ date: '2026-12-22', time: '08:00' }),               // already on tomorrow, blocks 08:00
+    ];
+    const moved = L.rollMissedToTomorrow(tasks, NOW);
+    assert.equal(moved.length, 2);
+    assert.deepEqual([tasks[0].date, tasks[0].time], ['2026-12-22', '16:00']);
+    assert.deepEqual([tasks[1].date, tasks[1].time], ['2026-12-22', '06:00']); // 08:00 taken
+    assert.equal(tasks[1].moves, 1);
+    assert.equal(tasks[2].date, '2026-12-21');
+});
+
+test('spawnRepeats fills today and tomorrow from the latest day, and stops when repeat is off', () => {
+    const tasks = [task({ id: 'a', seriesId: 'a', repeat: true, date: '2026-12-19', time: '06:00', completed: true, actualHours: 2 })];
+    assert.equal(L.spawnRepeats(tasks, NOW).length, 7); // 21..27 Dec
+    assert.deepEqual(tasks.slice(0, 3).map(t => t.date), ['2026-12-19', '2026-12-21', '2026-12-22']);
+    assert.equal(tasks[2].completed, false);
+    assert.equal(tasks[2].actualHours, undefined);
+    assert.equal(tasks[2].time, '06:00');
+    assert.equal(L.spawnRepeats(tasks, NOW).length, 0); // idempotent
+    assert.equal(L.isMissed({ ...tasks[0], completed: false }, NOW), false); // routines never count as missed
+    tasks.forEach(t => { t.repeat = false; });
+    assert.equal(L.spawnRepeats(tasks, new Date(2026, 11, 30)).length, 0);
+});
+
+test('spawnRepeats: weekdays, weekly, until', () => {
+    const mk = o => [task({ id: 's', seriesId: 's', date: '2026-12-18', time: '09:00', ...o })]; // Fri 18 Dec
+    const dates = ts => (L.spawnRepeats(ts, NOW), ts.slice(1).map(t => t.date)); // NOW = Mon 21 Dec
+    assert.deepEqual(dates(mk({ repeat: 'weekdays' })), ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25']);
+    assert.deepEqual(dates(mk({ repeat: 'weekly' })), ['2026-12-25']);
+    assert.deepEqual(dates(mk({ repeat: 'daily', repeatUntil: '2026-12-22' })), ['2026-12-21', '2026-12-22']);
+});
+
+test('carryOverPastDays brings earlier days to today, leaves today alone', () => {
+    const tasks = [
+        task({ date: '2026-12-20', time: '16:00' }),  // yesterday, 16:00 still ahead today -> same time
+        task({ date: '2026-12-20', time: '07:00' }),  // yesterday, 07:00 already past -> next free slot (10:30)
+        task({ date: '2026-12-21', time: '08:00' }),  // missed today: not auto-moved
+    ];
+    assert.equal(L.carryOverPastDays(tasks, NOW).length, 2);
+    assert.deepEqual(tasks.map(t => `${t.date} ${t.time}`), ['2026-12-21 16:00', '2026-12-21 10:30', '2026-12-21 08:00']);
+});
