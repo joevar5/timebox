@@ -603,6 +603,20 @@ const playFunnySound = () => playSfx('funny');
 
 // Android Chrome only shows notifications through a service worker (new Notification() throws there)
 const swReady = navigator.serviceWorker?.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null);
+
+// Offer "install as an app" once per device. Chrome/Edge/Android fire beforeinstallprompt; iPhone Safari has no API, so explain the steps.
+function offerInstallOnce(text, actions) {
+    try { if (localStorage.getItem('cf_install_offered')) return; localStorage.setItem('cf_install_offered', '1'); } catch (e) { return; }
+    showToast(text, actions);
+}
+window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault(); // show our own offer instead of the browser's mini-bar
+    offerInstallOnce('Install Timebox as an app: it opens from your home screen like any other app.', [{ label: 'Install', fn: () => e.prompt() }]);
+});
+window.addEventListener('DOMContentLoaded', () => {
+    const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    if (!installed && /iPhone|iPad/.test(navigator.userAgent)) offerInstallOnce('Get Timebox as an app: tap Share, then "Add to Home Screen". It also turns on reminders.');
+});
 async function notify(body) {
     const reg = await swReady;
     if (reg) return reg.showNotification('Timebox', { body, icon: 'favicon.svg', tag: body });
