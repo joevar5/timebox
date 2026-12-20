@@ -200,7 +200,7 @@ function renderCalendarBodyRows() {
         html += `
             <div class="grid grid-cols-8 border-b border-plain-border dark:border-plain-dark-border min-h-[58px]">
                 <!-- Hour Label Column -->
-                <div class="p-2 font-medium text-xs text-plain-text-light dark:text-plain-dark-text-light text-center flex items-center justify-center font-mono border-r border-plain-border dark:border-plain-dark-border bg-gray-50 dark:bg-plain-dark-card select-none col-span-1">
+                <div class="p-2 font-medium text-xs text-plain-text-light dark:text-plain-dark-text-light text-center flex items-start justify-center font-mono border-r border-plain-border dark:border-plain-dark-border bg-gray-50 dark:bg-plain-dark-card select-none col-span-1">
                     ${hour}
                 </div>
                 
@@ -347,15 +347,10 @@ function updateTimeIndicator() {
         return;
     }
 
-    // Calculate percentage vertical offsets
-    const totalMinutes = (endHour - startHour) * 60; // 720 mins
-    const elapsedMinutes = (hours - startHour) * 60 + minutes;
-    const percentage = (elapsedMinutes / totalMinutes) * 100;
+    // Percent, not px: offsetTop is unreliable under the page's CSS zoom
+    const percentage = ((hours - startHour) * 60 + minutes) / ((endHour - startHour) * 60) * 100;
 
-    // Formats indicator text display marker
-    const timeStr = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-    indText.innerText = timeStr;
-
+    indText.innerText = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
     indicator.classList.remove('hidden');
     indicator.style.top = `${percentage}%`;
 }
