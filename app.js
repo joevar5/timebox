@@ -364,7 +364,7 @@ function toggleTaskCompletedStatus(taskId) {
 
         saveState();
         renderApp();
-        if (task.completed) askActualHours(task);
+        if (task.completed) { playSfx('done'); askActualHours(task); }
     }
 }
 
@@ -559,27 +559,37 @@ function showToast(text, actions = []) {
     setTimeout(() => el.remove(), 15000);
 }
 
-// Cartoon "boing-bloop" made with Web Audio, no sound file needed.
-// Browsers keep audio muted until the first click on the page, so a reminder on page load may be silent.
+// Sound FX made with Web Audio, no sound files needed. Each note: [startSec, fromHz, toHz, lengthSec].
+// Browsers keep audio muted until the first click on the page, so a sound on page load may be silent.
+const SFX = {
+    funny:  ['triangle', [[0, 180, 720, 0.25], [0.22, 520, 1400, 0.12], [0.36, 900, 1800, 0.12]]],          // cartoon boing-bloop
+    start:  ['triangle', [[0, 523, 523, 0.12], [0.12, 659, 659, 0.12], [0.24, 784, 784, 0.12], [0.36, 1047, 1047, 0.3]]], // rising "let's go" arpeggio
+    warn:   ['square',   [[0, 880, 880, 0.12], [0.2, 880, 880, 0.12], [0.4, 880, 880, 0.12]]],                // beep-beep-beep: 5 min left
+    tick:   ['sine',     [[0, 1200, 1200, 0.05]]],                                                              // last-seconds countdown
+    finish: ['sawtooth', [[0, 988, 740, 0.3], [0.35, 988, 740, 0.3], [0.7, 988, 740, 0.3], [1.05, 988, 740, 0.5]]], // alarm: time's up
+    done:   ['triangle', [[0, 784, 784, 0.1], [0.1, 1047, 1047, 0.1], [0.2, 1319, 1319, 0.1], [0.3, 1568, 1568, 0.4]]], // victory ding
+};
 let audioCtx;
-function playFunnySound() {
+function playSfx(name) {
     try {
+        const [type, notes] = SFX[name];
         audioCtx ||= new AudioContext();
         audioCtx.resume();
         const now = audioCtx.currentTime;
-        [[0, 180, 720, 0.25], [0.22, 520, 1400, 0.12], [0.36, 900, 1800, 0.12]].forEach(([at, from, to, len]) => {
+        notes.forEach(([at, from, to, len]) => {
             const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
-            osc.type = 'triangle';
+            osc.type = type;
             osc.frequency.setValueAtTime(from, now + at);
             osc.frequency.exponentialRampToValueAtTime(to, now + at + len);
-            gain.gain.setValueAtTime(0.25, now + at);
+            gain.gain.setValueAtTime(type === 'triangle' || type === 'sine' ? 0.25 : 0.08, now + at); // square/saw are harsh, keep them quieter
             gain.gain.exponentialRampToValueAtTime(0.001, now + at + len);
             osc.connect(gain).connect(audioCtx.destination);
             osc.start(now + at);
             osc.stop(now + at + len);
         });
-    } catch (e) {} // no audio support: reminders still show
+    } catch (e) {} // no audio support: everything else still works
 }
+const playFunnySound = () => playSfx('funny');
 
 // Bell button: asks permission, then sends a test so you can see it land in macOS Notification Center
 async function enableNotifications() {
@@ -861,8 +871,24 @@ const BASE_TITLE = 'Timebox by joevar';
 const fmtClock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const fmtMins = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ' ' + (m % 60) + 'm' : ''}`;
 
+// Timer sound cues: start chime, 5-min warning, last-5-second ticks, alarm when a block runs out.
+let sfxPrevId, sfxWarned = {};
+function focusSfx(s) {
+    const c = s.current, id = c?.id ?? null;
+    if (sfxPrevId !== undefined && id !== sfxPrevId) { // skip the first tick so a page load is silent
+        const prev = state.tasks.find(t => t.id === sfxPrevId);
+        if (prev && !prev.completed) playSfx('finish');
+        else if (c) playSfx('start');
+    }
+    sfxPrevId = id;
+    if (!c) return;
+    if (s.secsLeft <= 300 && s.secsLeft > 5 && !sfxWarned[id]) { sfxWarned[id] = 1; playSfx('warn'); }
+    else if (s.secsLeft <= 5 && s.secsLeft > 0) playSfx('tick');
+}
+
 function focusTick() {
     const s = focusSnapshot(state.tasks), c = s.current;
+    focusSfx(s);
     const pct = c ? s.secsLeft / ((c.duration || 1) * 3600) : 0;
     const title = c ? `⏱ ${Math.ceil(s.secsLeft / 60)}m · ${c.title}` : BASE_TITLE;
     if (document.title !== title) { document.title = title; setPieFavicon(c ? pct : null); }
@@ -963,7 +989,7 @@ const FOCUS_ACTS = {
         const start = focusStart[id] || new Date(`${t.date}T${t.time}`).getTime();
         t.completed = true;
         t.actualHours = Math.max(0.25, Math.round((Date.now() - start) / 900000) / 4); // feeds Honest Hours, no tap needed
-        saveState(); renderApp();
+        saveState(); renderApp(); playSfx('done');
         showToast(`Done: "${t.title}" in ${fmtH(t.actualHours)}.`);
     },
     more(id) {
