@@ -43,6 +43,10 @@ window.addEventListener('DOMContentLoaded', () => {
     checkDueReminders();
     setInterval(checkDueReminders, 60000); // catches the date rolling over while open
     setInterval(focusTick, 1000); // tab title countdown + floating timer
+    if (window.documentPictureInPicture && localStorage.getItem('cf_pip_off') !== '1') {
+        const auto = () => { document.removeEventListener('click', auto, true); document.removeEventListener('keydown', auto, true); openFocusWindow(true); };
+        document.addEventListener('click', auto, true); document.addEventListener('keydown', auto, true);
+    }
     // close an open "Block" menu when clicking anywhere else, or on Escape
     document.addEventListener('click', e => document.querySelectorAll('details.block-menu[open]').forEach(d => { if (!d.contains(e.target)) d.open = false; }));
     document.addEventListener('keydown', e => { if (e.key === 'Escape') document.querySelectorAll('details.block-menu[open]').forEach(d => d.open = false); });
@@ -975,17 +979,25 @@ const FOCUS_ACTS = {
     open: () => window.focus(),
 };
 
-async function openFocusWindow() {
+// auto === true: opened by the first click on the page, so stay quiet when it isn't possible
+let pipOpening = false, unloading = false;
+window.addEventListener('pagehide', () => { unloading = true; });
+async function openFocusWindow(auto) {
+    if (auto !== true) { try { localStorage.removeItem('cf_pip_off'); } catch (e) {} } // the button turns auto-open back on
     if (pip) return pip.focus();
-    if (!window.documentPictureInPicture) return showToast('The floating timer needs Chrome or Edge. In this browser, the tab title still shows your countdown.');
+    if (pipOpening) return;
+    if (!window.documentPictureInPicture) return auto === true ? undefined : showToast('The floating timer needs Chrome or Edge. In this browser, the tab title still shows your countdown.');
+    pipOpening = true;
     try {
         pip = await documentPictureInPicture.requestWindow({ width: 320, height: pipMini ? 110 : 210 });
-    } catch (e) { return showToast("Couldn't open the floating timer: " + e.message); }
+    } catch (e) { return auto === true ? undefined : showToast("Couldn't open the floating timer: " + e.message); }
+    finally { pipOpening = false; }
     pip.document.title = 'Focus · Timebox';
     pip.document.head.innerHTML = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap"><style>${PIP_CSS}</style>`;
     pip.document.body.innerHTML = '<div id="f" aria-live="polite"></div>';
     pip.document.body.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) FOCUS_ACTS[b.dataset.act](b.dataset.id); });
-    pip.addEventListener('pagehide', () => { pip = null; });
+    // closing the window yourself stops it reopening next visit; reloading the page does not
+    pip.addEventListener('pagehide', () => { pip = null; if (!unloading) try { localStorage.setItem('cf_pip_off', '1'); } catch (e) {} });
     pipKey = '';
     focusTick();
 }
