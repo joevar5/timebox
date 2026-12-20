@@ -298,8 +298,8 @@
                     <div><label for="form-status" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Status</label>
                         <select id="form-status" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"><option>Inbox</option><option>To Do</option><option>In Progress</option><option>Completed</option></select></div>
                     <div><label for="form-date" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Date</label><input type="date" id="form-date" required class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
-                    <div><label for="form-time" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Time slot: start</label><input type="time" id="form-time" min="06:00" max="23:59" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
-                    <div><label for="form-end" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Time slot: end</label><input type="time" id="form-end" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
+                    <div><label for="form-time" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Time slot: start</label><input type="time" id="form-time" data-clock min="06:00" max="23:59" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
+                    <div><label for="form-end" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Time slot: end</label><input type="time" id="form-end" data-clock data-clock-after="form-time" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
                     <div><label for="form-due" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Due date</label><input type="date" id="form-due" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
                 </div>
                 <p class="text-[10px] text-plain-text-light">Leave the time slot empty to keep it unscheduled (All day row).</p>
@@ -323,6 +323,7 @@
     <!-- ==================== MAIN ES6 STATE ENGINE & TRIGGERS ==================== -->
     <script src="logic.js"></script>
     <script src="app.js"></script>
+    <script src="clock.js"></script>
     <div id="toast-stack" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm" aria-live="polite"></div>
 </body>
 </html>
