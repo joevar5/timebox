@@ -243,7 +243,7 @@ function populateTasksIntoCalendarSlots() {
                 const pos = timed
                     ? `position:absolute; top:${2 + task.time.slice(3, 5) / 60 * 58}px; left:6px; right:6px; height:${dur * 58 - 4}px; z-index:10;`
                     : 'min-width:200px;';
-                const when = timed ? `${task.time} – ${toHHMM(toMin(task.time) + dur * 60)}` : `${dur}h`;
+                const when = timed ? `${task.time} – ${toHHMM(toMin(task.time) + dur * 60)}` : fmtH(dur);
 
                 // Teams-style event block; 30-min blocks put title and time on one line
                 targetCell.innerHTML += `
@@ -457,7 +457,7 @@ function renderProductivitySidePanel() {
                         ${esc(task.title)}
                     </span>
                     <span class="text-[10px] font-mono text-plain-text-muted dark:text-plain-dark-text-muted font-bold select-none whitespace-nowrap bg-gray-100 dark:bg-plain-dark-border px-1">
-                        ${task.duration || task.hoursSpent}h
+                        ${fmtH(task.duration || task.hoursSpent)}
                     </span>
                 </div>
                 
@@ -630,7 +630,7 @@ function autoSchedule(taskId) {
     if (!task) return false;
     applyHonestPad(task);
     const slot = findNextFreeSlot(state.tasks, task.duration || 1, task.id);
-    if (!slot) { alert(`No free ${task.duration}h slot in the next 30 days.`); return false; }
+    if (!slot) { alert(`No free ${fmtH(task.duration)} slot in the next 30 days.`); return false; }
     moveTask(task, slot.date, slot.time);
     saveState();
     renderApp();
@@ -643,7 +643,7 @@ function rotAction(taskId, kind) {
     const t = state.tasks.find(x => x.id === taskId);
     if (!t) return;
     if (kind === 'drop') return deleteTaskRecord(taskId);
-    const half = Math.max(0.5, Math.round(t.duration || 1) / 2);
+    const half = Math.max(0.5, Math.round((t.duration || 1) * 2) / 4); // half, snapped to 15 min
     if (kind === 'split') {
         state.tasks.push(normalizeTask({ ...structuredClone(t), id: 'pt-' + Date.now(), title: t.title + ' (part 2)', time: '', duration: half, moves: 0, estimate: undefined }));
         t.title += ' (part 1)';
@@ -800,7 +800,7 @@ function taskCardHtml(t) {
                 <div class="text-xs flex flex-wrap gap-2 mt-1">
                     <span class="nb-pill" style="background:${PRIORITY_COLORS[t.priority] || '#fff'}">${esc(t.priority)}</span>
                     <span class="nb-pill" style="background:${t.time ? '#a0c4ff' : '#fff'}">${t.date} · ${t.time || 'unscheduled'}</span>
-                    <span class="nb-pill">${t.duration}h</span>
+                    <span class="nb-pill">${fmtH(t.duration)}</span>
                     ${t.dueDate ? `<span class="nb-pill" style="background:${({ overdue: '#ff8a8a', today: '#ffd6a5' })[dueStatus(t)] || '#fff'}">${dueStatus(t) === 'overdue' ? 'Overdue' : 'Due'} ${t.dueDate}</span>` : ''}
                     ${t.actualHours ? `<span class="nb-pill" title="Planned ${fmtH(t.estimate || t.duration)}">took ${fmtH(t.actualHours)}</span>` : ''}
                 </div>

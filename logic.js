@@ -30,7 +30,7 @@ function normalizeTask(t) {
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toMin = hhmm => +hhmm.slice(0, 2) * 60 + +hhmm.slice(3, 5);
-const toHHMM = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const toHHMM = m => (m = Math.round(m), `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`); // round: durations like 85/60 h give float minutes
 const fmtH = h => (Math.round(h * 10) / 10) + 'h';
 
 // 'overdue' | 'today' | '' for an open task

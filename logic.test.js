@@ -90,3 +90,8 @@ test('normalizeTask fills defaults and maps legacy fields', () => {
     const t = L.normalizeTask({ id: 'a', title: 'Old', date: '2026-12-21', hoursSpent: 2, completed: true });
     assert.equal(t.duration, 2); assert.equal(t.status, 'Completed'); assert.equal(t.priority, 'Medium');
 });
+
+test('time formatting survives fractional durations (85 min = 1.4166…h)', () => {
+    assert.equal(L.toHHMM(L.toMin('11:50') + (85 / 60) * 60), '13:15');
+    assert.equal(L.fmtH(85 / 60), '1.4h');
+});
