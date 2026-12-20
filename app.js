@@ -43,7 +43,7 @@ window.addEventListener('DOMContentLoaded', () => {
     checkDueReminders();
     setInterval(checkDueReminders, 60000); // catches the date rolling over while open
     setInterval(focusTick, 1000); // tab title countdown + floating timer
-    if (window.documentPictureInPicture && localStorage.getItem('cf_pip_off') !== '1') {
+    if (window.documentPictureInPicture) {
         const auto = () => { document.removeEventListener('click', auto, true); document.removeEventListener('keydown', auto, true); openFocusWindow(true); };
         document.addEventListener('click', auto, true); document.addEventListener('keydown', auto, true);
     }
@@ -980,10 +980,8 @@ const FOCUS_ACTS = {
 };
 
 // auto === true: opened by the first click on the page, so stay quiet when it isn't possible
-let pipOpening = false, unloading = false;
-window.addEventListener('pagehide', () => { unloading = true; });
+let pipOpening = false;
 async function openFocusWindow(auto) {
-    if (auto !== true) { try { localStorage.removeItem('cf_pip_off'); } catch (e) {} } // the button turns auto-open back on
     if (pip) return pip.focus();
     if (pipOpening) return;
     if (!window.documentPictureInPicture) return auto === true ? undefined : showToast('The floating timer needs Chrome or Edge. In this browser, the tab title still shows your countdown.');
@@ -992,12 +990,11 @@ async function openFocusWindow(auto) {
         pip = await documentPictureInPicture.requestWindow({ width: 320, height: pipMini ? 110 : 210 });
     } catch (e) { return auto === true ? undefined : showToast("Couldn't open the floating timer: " + e.message); }
     finally { pipOpening = false; }
-    pip.document.title = 'Focus · Timebox';
+    pip.document.title = 'Sticky reminder · Timebox';
     pip.document.head.innerHTML = `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;700&display=swap"><style>${PIP_CSS}</style>`;
     pip.document.body.innerHTML = '<div id="f" aria-live="polite"></div>';
     pip.document.body.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) FOCUS_ACTS[b.dataset.act](b.dataset.id); });
-    // closing the window yourself stops it reopening next visit; reloading the page does not
-    pip.addEventListener('pagehide', () => { pip = null; if (!unloading) try { localStorage.setItem('cf_pip_off', '1'); } catch (e) {} });
+    pip.addEventListener('pagehide', () => { pip = null; });
     pipKey = '';
     focusTick();
 }
