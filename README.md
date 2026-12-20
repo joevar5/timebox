@@ -1,49 +1,23 @@
 # Timebox
 
-A day-planner that puts your tasks on an hourly timetable and tells you honestly whether they fit.
-Plain HTML, CSS and JavaScript. No backend, no account. Your tasks live in your browser.
+A day planner that puts your tasks on an hourly timetable and tells you honestly whether they fit.
 
-**Live:** https://joevar5.github.io/timebox/
+**Use it:** https://timebox.joel-varghese.top
 
-## Features
+No sign-up, nothing to install. Your tasks stay in your browser.
 
-- **Timetable** for 06:00–24:00. Click an empty hour and type `Audit, 1.5h` to add a task. Drag blocks to move them.
-- **Tasks board** grouped by Overdue, Due today, Upcoming, No due date and Done.
-- **Auto-schedule** drops a task into the first free 30-minute gap, rolling to the next day when today is full.
-- **Cost of yes**: before you add a task, it shows where it will land and how much of today it uses.
-- **Honest hours**: rate finished tasks and Timebox learns how long things really take, then pads new estimates to match.
-- **Rot meter**: a task you keep pushing back wilts and asks you to split, shrink or drop it.
-- **Focus timer**: a floating always-on-top window (Chrome/Edge) with a countdown for the current block. The tab title and icon show it too.
-- **Reminders** for due dates while the page is open (browser notifications, with an in-page fallback).
-- **Block in Teams or Google Calendar** with one click, so your phone reminds you.
+## What it does
+
+- **Timetable** from 06:00 to midnight. Click an hour, type `Audit, 1.5h`, done. Drag blocks to move them.
+- **Auto-schedule** finds the next free slot, and rolls to tomorrow when today is full.
+- **Cost of yes** shows where a new task lands and how much of your day it eats, before you add it.
+- **Honest hours** learns how long your tasks really take and adjusts future estimates.
+- **Rot meter** flags tasks you keep pushing back and asks you to split, shrink or drop them.
+- **Focus timer** in a floating window, with the countdown in the tab title too.
+- **Reminders** for due dates, plus one-click blocking in Google Calendar or Teams.
 - Light and dark themes.
 
-## Run it
+## Good to know
 
-Open `index.html` in a browser. It needs internet, because Tailwind, the icons and the fonts load from CDNs.
-
-## Develop
-
-```sh
-npm test    # unit tests for the scheduling logic (Node 20+, no install needed)
-```
-
-| File | What it is |
-| --- | --- |
-| `index.html` | Page markup. Events are wired with `data-click`, `data-change`, `data-submit`, … attributes, not inline handlers. |
-| `app.js` | UI: rendering, the event dispatcher (`ACTIONS`), storage, focus timer. |
-| `logic.js` | Pure logic (dates, free-slot search, honest hours, ordering). No DOM, so it is tested directly. |
-| `logic.test.js` | Tests, run with Node's built-in test runner. |
-| `styles.css` | Hand-written styles, on top of Tailwind from the CDN. |
-
-## Data and privacy
-
-Tasks are stored in `localStorage` in the browser you use, so they do not sync between devices.
-If the saved data ever cannot be read, a copy is kept
-under the `cf_plain_tasks_corrupt` key instead of being overwritten.
-
-## Limits
-
+- Tasks are saved in `localStorage`, so they don't sync between devices.
 - Reminders only fire while the tab is open.
-- The auto-scheduler looks 30 days ahead.
-- Manual scheduling can overlap tasks (the edit drawer asks first).
