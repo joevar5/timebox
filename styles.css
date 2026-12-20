@@ -57,7 +57,7 @@ input:focus {
 .view-tab.active { background: #111; color: #fff; }
 .dark .view-tab.active { background: #eee; color: #111; }
 .m-tab { color: #8d8d8d; }
-.m-tab[aria-current="page"] { color: #0043ce; }
+.m-tab[aria-current="page"], .m-tab-install { color: #0043ce; }
 .dark .m-tab[aria-current="page"] { color: #78a9ff; }
 [hidden] { display: none !important; }
 

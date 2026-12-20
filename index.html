@@ -47,8 +47,8 @@
 <body class="font-sans text-sm antialiased bg-plain-bg dark:bg-plain-dark-bg text-plain-text-main dark:text-plain-dark-text-main min-h-screen transition-colors duration-100 theme-light select-none">
 
     <!-- Simple Minimal Header -->
-    <header class="xl:h-14 w-full fixed top-0 left-0 z-40 bg-plain-card dark:bg-plain-dark-card flex flex-wrap justify-between xl:grid xl:grid-cols-[1fr_auto_1fr] items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-6 xl:py-0 border-b border-plain-border dark:border-plain-dark-border">
-        <div class="flex items-center gap-2">
+    <header class="xl:h-14 w-full fixed top-0 left-0 z-40 bg-plain-card dark:bg-plain-dark-card flex flex-nowrap sm:flex-wrap justify-between xl:grid xl:grid-cols-[1fr_auto_1fr] items-center gap-x-2 sm:gap-x-4 gap-y-2 px-2 py-2 sm:px-6 xl:py-0 border-b border-plain-border dark:border-plain-dark-border">
+        <div class="flex items-center gap-2 max-[359px]:hidden"><!-- smallest phones: room for the controls instead -->
             <span class="font-mono font-bold text-sm tracking-tight flex items-center gap-2 text-plain-accent dark:text-blue-400">
                 <i data-lucide="calendar-range" class="w-4.5 h-4.5"></i>
                 <span class="hidden sm:inline">Timebox</span>
@@ -63,24 +63,28 @@
         </nav>
 
         <!-- Right Side Controls -->
-        <div class="sm:w-full xl:w-auto flex items-center justify-end gap-1 sm:gap-3">
+        <div class="ml-auto sm:w-full xl:w-auto flex items-center justify-end gap-1 sm:gap-3">
         <!-- Daily Navigation -->
             <div id="day-nav-wrap" class="flex items-center mr-auto xl:mr-1 sm:pr-3 sm:border-r border-plain-border dark:border-plain-dark-border">
             <div class="flex items-center gap-1">
-                <button data-click="navigateDay" data-args="-1" class="h-8 w-8 hover:bg-gray-100 dark:hover:bg-plain-dark-border flex items-center justify-center transition-colors focus:outline-none" title="Previous Day">
+                <button data-click="navigateDay" data-args="-1" class="h-8 w-7 sm:w-8 hover:bg-gray-100 dark:hover:bg-plain-dark-border flex items-center justify-center transition-colors focus:outline-none" title="Previous Day">
                     <i data-lucide="chevron-left" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i>
                 </button>
                 <span id="current-day-label" class="whitespace-nowrap text-xs font-mono font-semibold tracking-tight px-1 text-plain-text-main dark:text-plain-dark-text-main">Saturday, Dec 19, 2026</span>
-                <button data-click="navigateDay" data-args="1" class="h-8 w-8 hover:bg-gray-100 dark:hover:bg-plain-dark-border flex items-center justify-center transition-colors focus:outline-none" title="Next Day">
+                <button data-click="navigateDay" data-args="1" class="h-8 w-7 sm:w-8 hover:bg-gray-100 dark:hover:bg-plain-dark-border flex items-center justify-center transition-colors focus:outline-none" title="Next Day">
                     <i data-lucide="chevron-right" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i>
                 </button>
-                <button data-click="jumpToToday" class="h-7 px-2.5 hover:bg-gray-100 dark:hover:bg-plain-dark-border border border-plain-border dark:border-plain-dark-border text-xs font-medium text-plain-text-muted dark:text-plain-dark-text-muted ml-2 transition-colors">
+                <button data-click="jumpToToday" class="h-7 px-2 sm:px-2.5 hover:bg-gray-100 dark:hover:bg-plain-dark-border border border-plain-border dark:border-plain-dark-border text-xs font-medium text-plain-text-muted dark:text-plain-dark-text-muted ml-1 sm:ml-2 transition-colors">
                     Today
                 </button>
             </div>
             </div>
             <button data-click="openFocusWindow" class="h-8 px-2.5 hidden sm:flex items-center gap-1.5 text-xs font-medium border border-plain-border dark:border-plain-dark-border hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors text-plain-text-muted dark:text-plain-dark-text-muted mr-1" title="Open a floating timer that stays on top of your other apps" aria-label="Sticky reminder">
                 <i data-lucide="picture-in-picture-2" class="w-4 h-4"></i><span class="hidden sm:inline whitespace-nowrap">Sticky reminder</span>
+            </button>
+            <!-- Shown by app.js only when this browser can install the app; phones get it in the bottom tab bar -->
+            <button data-click="installApp" hidden class="install-btn h-8 px-2.5 hidden sm:flex items-center gap-1.5 text-xs font-medium bg-plain-accent hover:bg-plain-accent-hover text-white" title="Install Timebox as an app" aria-label="Install app">
+                <i data-lucide="download" class="w-4 h-4"></i><span class="whitespace-nowrap">Install app</span>
             </button>
             <button data-click="enableNotifications" class="h-8 w-8 flex items-center justify-center hover:bg-gray-100 dark:hover:bg-plain-dark-border transition-colors focus:outline-none" title="Turn on notifications" aria-label="Turn on notifications">
                 <i data-lucide="bell" class="w-4 h-4 text-plain-text-muted dark:text-plain-dark-text-muted"></i>
@@ -332,9 +336,10 @@
     <script src="app.js"></script>
     <script src="clock.js"></script>
     <!-- Phone-only bottom tab bar (the header tabs are hidden below sm) -->
-    <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 grid grid-cols-2 bg-plain-card dark:bg-plain-dark-card border-t border-plain-border dark:border-plain-dark-border pb-[env(safe-area-inset-bottom)]" aria-label="Views">
+    <nav class="sm:hidden fixed bottom-0 inset-x-0 z-40 grid grid-flow-col auto-cols-fr bg-plain-card dark:bg-plain-dark-card border-t border-plain-border dark:border-plain-dark-border pb-[env(safe-area-inset-bottom)]" aria-label="Views">
         <button id="mtab-timetable" data-click="showView" data-args="timetable" class="m-tab flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium"><i data-lucide="calendar-clock" class="w-5 h-5"></i>Timetable</button>
         <button id="mtab-tasks" data-click="showView" data-args="tasks" class="m-tab flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium"><i data-lucide="list-checks" class="w-5 h-5"></i>Tasks</button>
+        <button data-click="installApp" hidden class="install-btn m-tab m-tab-install flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium"><i data-lucide="download" class="w-5 h-5"></i>Install</button>
     </nav>
     <div id="toast-stack" class="fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-4 sm:right-4 z-[60] flex flex-col gap-2 sm:max-w-sm" aria-live="polite"></div>
 </body>

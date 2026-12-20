@@ -51,7 +51,8 @@ window.addEventListener('DOMContentLoaded', () => {
     setInterval(checkDueReminders, 60000); // catches the date rolling over while open
     setInterval(focusTick, 1000); // tab title countdown + floating timer
     if (window.documentPictureInPicture) {
-        const auto = () => { document.removeEventListener('click', auto, true); document.removeEventListener('keydown', auto, true); openFocusWindow(true); };
+        // opening the window uses up the click's permission, so leave clicks on Install (and its pop-up) to the install dialog
+        const auto = ev => { if (ev.target.closest?.('.install-btn, #toast-stack')) return; document.removeEventListener('click', auto, true); document.removeEventListener('keydown', auto, true); openFocusWindow(true); };
         document.addEventListener('click', auto, true); document.addEventListener('keydown', auto, true);
     }
     // close an open "Block" menu when clicking anywhere else, or on Escape
@@ -553,7 +554,9 @@ function handleModalSubmit(e) {
 // ==================== DUE DATES + REMINDERS ====================
 // actions: [{ label, fn }] shown as buttons; clicking one runs it and closes the toast
 function showToast(text, actions = []) {
+    if ([...document.querySelectorAll('#toast-stack > div')].some(t => t.dataset.text === text)) return; // same message already showing
     const el = document.createElement('div');
+    el.dataset.text = text;
     el.className = 'nb-card px-4 py-3 text-sm font-bold flex items-start gap-3';
     el.style.fontFamily = 'Fredoka, system-ui, sans-serif';
     el.innerHTML = `<div class="flex-1"><span>${esc(text)}</span>${actions.length ? '<div class="flex flex-wrap gap-1.5 mt-2"></div>' : ''}</div><button aria-label="Dismiss" class="font-bold">✕</button>`;
@@ -604,18 +607,46 @@ const playFunnySound = () => playSfx('funny');
 // Android Chrome only shows notifications through a service worker (new Notification() throws there)
 const swReady = navigator.serviceWorker?.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null);
 
-// Offer "install as an app" once per device. Chrome/Edge/Android fire beforeinstallprompt; iPhone Safari has no API, so explain the steps.
+// "Install app": a button whenever installing is possible (top bar on web, bottom tab on phones), plus a one-time pop-up per device.
+// Chrome/Edge/Android fire beforeinstallprompt and get the browser's install dialog. Safari has no dialog, so the button explains the steps.
+// Firefox can't install sites, so it gets no button.
+const UA = navigator.userAgent;
+// navigator.standalone exists only in iOS WebKit, so a desktop browser faking an iPhone user agent (phone-frame tools) doesn't count.
+// iPads report a Mac user agent, hence the touch check.
+const isIOS = typeof navigator.standalone === 'boolean' && (/iPhone|iPad/.test(UA) || navigator.maxTouchPoints > 1);
+const isMacSafari = !isIOS && /Macintosh/.test(UA) && /Version\/[\d.]+ Safari/.test(UA) && !/Chrome|Chromium|Edg|Firefox/.test(UA);
+const INSTALL_STEPS = isIOS ? 'To install Timebox: tap Share, then "Add to Home Screen". It also turns on reminders.'
+    : isMacSafari ? 'To install Timebox: in Safari, choose File → Add to Dock.' : '';
+let installEvent = null;
+const showInstallButton = on => document.querySelectorAll('.install-btn').forEach(b => b.hidden = !on);
 function offerInstallOnce(text, actions) {
     try { if (localStorage.getItem('cf_install_offered')) return; localStorage.setItem('cf_install_offered', '1'); } catch (e) { return; }
     showToast(text, actions);
 }
+async function installApp() {
+    const e = installEvent;
+    if (!e) return showToast(INSTALL_STEPS || "Use your browser's menu to install Timebox (look for Install or Add to Home screen).");
+    try { await e.prompt(); }
+    catch (err) {
+        // InvalidStateError: this event already showed its dialog. Otherwise (e.g. no click permission) the same event can try again.
+        if (err.name === 'InvalidStateError') { installEvent = null; showInstallButton(false); }
+        return showToast("Couldn't open the install window. Click Install app again, or use the install icon in the address bar.");
+    }
+    installEvent = null; // each event shows its dialog once
+    showInstallButton(false); // if they say no, Chrome fires a fresh event (and the button returns) on a later visit
+}
 window.addEventListener('beforeinstallprompt', e => {
     e.preventDefault(); // show our own offer instead of the browser's mini-bar
-    offerInstallOnce('Install Timebox as an app: it opens from your home screen like any other app.', [{ label: 'Install', fn: () => e.prompt() }]);
+    installEvent = e;
+    showInstallButton(true);
+    offerInstallOnce('Install Timebox as an app: it opens from your home screen like any other app.', [{ label: 'Install', fn: installApp }]);
 });
+window.addEventListener('appinstalled', () => { installEvent = null; showInstallButton(false); });
 window.addEventListener('DOMContentLoaded', () => {
     const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-    if (!installed && /iPhone|iPad/.test(navigator.userAgent)) offerInstallOnce('Get Timebox as an app: tap Share, then "Add to Home Screen". It also turns on reminders.');
+    if (installed || !INSTALL_STEPS) return;
+    showInstallButton(true);
+    offerInstallOnce(INSTALL_STEPS);
 });
 async function notify(body) {
     const reg = await swReady;
@@ -1080,7 +1111,7 @@ function setPieFavicon(frac) {
 // Markup says what to run: data-click="name" data-args="a|b". Also change, submit, input, keydown, focusout, dragstart, dragend, drop.
 // Handlers get (...args, element, event).
 const ACTIONS = {
-    showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, openModalForNew,
+    showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, installApp, openModalForNew,
     toggleTaskCompletedStatus, deleteTaskRecord, rotAction, openInCalendar, blockTask, autoSchedule, closeModal,
     blockFromForm, renderCostOfYes, toggleEarlyHours, cancelInlineInput, startDragTask,
     openModalForEdit: id => openModalForEdit(id), // 2nd param is a draft, not an element
