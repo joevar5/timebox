@@ -381,7 +381,7 @@ function toggleTaskCompletedStatus(taskId) {
 
 function deleteTaskRecord(taskId) {
     const t = state.tasks.find(x => x.id === taskId);
-    if (t?.seriesId && t.repeat) {
+    if (t?.seriesId && t.repeat && t.date >= getTodayDateString()) { // a past day's copy is just history: plain delete
         if (!confirm(`"${t.title}" repeats (${REPEAT_LABELS[ruleOf(t)]}). Stop the routine and remove it from ${t.date} on? Past days stay in your history.`)) return;
         state.tasks = state.tasks.filter(x => x.seriesId !== t.seriesId || x.date < t.date);
         state.tasks.forEach(x => { if (x.seriesId === t.seriesId) x.repeat = false; });
@@ -727,7 +727,7 @@ function setRepeat(task, rule, until) {
 function autoPlan() {
     const moved = carryOverPastDays(state.tasks);
     const spawned = spawnRepeats(state.tasks);
-    if (moved.length) showToast(`Carried over unfinished: ${moved.map(t => `${t.title} → ${dayName(t.date)} ${t.time}`).join(', ')}`);
+    if (moved.length) showToast(`Carried over unfinished: ${moved.map(t => `${t.title} → ${dayName(t.date)} ${t.time || '(all day)'}`).join(', ')}`);
     if (moved.length || spawned.length) saveState();
     return moved.length + spawned.length > 0;
 }

@@ -151,10 +151,13 @@ function rollMissedToTomorrow(tasks, now = new Date()) {
     return rollTo(tasks, tasks.filter(t => isMissed(t, now)), toDateStr(tom), tom, 0);
 }
 
-// Automatic, from the next day on: missed tasks from earlier days come to today
+// Automatic, from the next day on: unfinished tasks from earlier days come to today.
+// Timed ones get a slot (rollTo); unscheduled ones just move to today's all-day row.
 function carryOverPastDays(tasks, now = new Date()) {
     const today = toDateStr(now);
-    return rollTo(tasks, tasks.filter(t => isMissed(t, now) && t.date < today), today, now, now.getHours() * 60 + now.getMinutes());
+    const untimed = tasks.filter(t => !t.completed && !t.time && !t.seriesId && t.date < today);
+    untimed.forEach(t => { t.date = today; });
+    return [...untimed, ...rollTo(tasks, tasks.filter(t => isMissed(t, now) && t.date < today), today, now, now.getHours() * 60 + now.getMinutes())];
 }
 
 // ---------- repeating tasks ----------

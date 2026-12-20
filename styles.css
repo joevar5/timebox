@@ -86,6 +86,7 @@ input:focus {
 .dark .tt-highlight { background: #4a4a2a !important; }
 
 /* ===== Task board, dark mode: soft graphite surfaces, black offset shadows, muted pastels ===== */
+.dark { color-scheme: dark; } /* native controls (date-picker icon, select arrows, scrollbars) drawn light-on-dark */
 .dark .nb-board { background: #0f0f11 radial-gradient(#25252b 1px, transparent 1px) 0 0 / 18px 18px; color: #ececf1; }
 .dark .bubble { color: #f5f5f7; text-shadow: 3px 3px 0 #b5536b; }
 .dark .nb-card { background: #1a1a1f; color: #ececf1; border-color: #34343c; box-shadow: 4px 4px 0 #000; }

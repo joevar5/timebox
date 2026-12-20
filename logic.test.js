@@ -143,3 +143,87 @@ test('carryOverPastDays brings earlier days to today, leaves today alone', () =>
     assert.equal(L.carryOverPastDays(tasks, NOW).length, 2);
     assert.deepEqual(tasks.map(t => `${t.date} ${t.time}`), ['2026-12-21 16:00', '2026-12-21 10:30', '2026-12-21 08:00']);
 });
+
+// ---------- edge cases: carry over ----------
+test('no double jump: "Move to tomorrow now" tonight, then midnight carry-over leaves it alone', () => {
+    const tasks = [task({ date: '2026-12-21', time: '08:00' })];
+    L.rollMissedToTomorrow(tasks, NOW);
+    assert.equal(tasks[0].date, '2026-12-22');
+    const nextMorning = new Date(2026, 11, 22, 0, 5);
+    assert.equal(L.carryOverPastDays(tasks, nextMorning).length, 0);
+    assert.equal(tasks[0].date, '2026-12-22');
+    assert.equal(tasks[0].moves, 1);
+});
+
+test('carry over: several days old lands today, not on a past day', () => {
+    const tasks = [task({ date: '2026-12-15', time: '18:00' })];
+    L.carryOverPastDays(tasks, NOW);
+    assert.deepEqual([tasks[0].date, tasks[0].time], ['2026-12-21', '18:00']);
+});
+
+test('carry over: unscheduled tasks from earlier days move to today, still unscheduled', () => {
+    const tasks = [task({ date: '2026-12-19', time: '' }), task({ date: '2026-12-21', time: '' })];
+    assert.equal(L.carryOverPastDays(tasks, NOW).length, 1);
+    assert.deepEqual(tasks.map(t => t.date + '|' + t.time), ['2026-12-21|', '2026-12-21|']);
+});
+
+test('carry over: done tasks, routines and still-running tasks never move', () => {
+    const tasks = [
+        task({ date: '2026-12-20', time: '09:00', completed: true }),
+        task({ date: '2026-12-20', time: '09:00', seriesId: 's', repeat: 'daily' }),
+        task({ date: '2026-12-21', time: '10:00' }), // running at 10:10
+    ];
+    assert.equal(L.carryOverPastDays(tasks, NOW).length, 0);
+    assert.equal(L.rollMissedToTomorrow(tasks, NOW).length, 0);
+});
+
+test('carry over: two missed tasks at the same time do not land on top of each other', () => {
+    const tasks = [task({ date: '2026-12-20', time: '16:00' }), task({ date: '2026-12-20', time: '16:00' })];
+    L.carryOverPastDays(tasks, NOW);
+    assert.deepEqual(tasks.map(t => t.time).sort(), ['10:30', '16:00']);
+});
+
+test('carry over: a task crossing midnight gets a slot that fits in the day', () => {
+    const tasks = [task({ date: '2026-12-20', time: '23:30', duration: 1 })];
+    L.carryOverPastDays(tasks, NOW);
+    assert.deepEqual([tasks[0].date, tasks[0].time], ['2026-12-21', '10:30']);
+});
+
+test('carry over: no room in 30 days leaves the task where it is', () => {
+    const tasks = [task({ date: '2026-12-20', time: '09:00', duration: 20 })];
+    assert.equal(L.carryOverPastDays(tasks, NOW).length, 0);
+    assert.equal(tasks[0].date, '2026-12-20');
+});
+
+// ---------- edge cases: repeating ----------
+test('repeat: old saves with repeat:true behave as daily', () => {
+    const tasks = [task({ seriesId: 's', repeat: true, date: '2026-12-20', time: '07:00' })];
+    assert.equal(L.spawnRepeats(tasks, NOW).length, 7);
+});
+
+test('repeat: weekdays started on a Saturday still skips weekends', () => {
+    const tasks = [task({ seriesId: 's', repeat: 'weekdays', date: '2026-12-19', time: '07:00' })]; // Sat
+    L.spawnRepeats(tasks, NOW);
+    assert.ok(tasks.slice(1).every(t => ![0, 6].includes(new Date(t.date + 'T00:00').getDay())));
+    assert.equal(tasks.length - 1, 5);
+});
+
+test('repeat: until is inclusive, and an until in the past spawns nothing', () => {
+    const a = [task({ seriesId: 's', repeat: 'daily', date: '2026-12-20', repeatUntil: '2026-12-21' })];
+    assert.deepEqual(L.spawnRepeats(a, NOW).map(t => t.date), ['2026-12-21']);
+    const b = [task({ seriesId: 's', repeat: 'daily', date: '2026-12-10', repeatUntil: '2026-12-15' })];
+    assert.equal(L.spawnRepeats(b, NOW).length, 0);
+});
+
+test('repeat: copies are fresh (not done, no rot, no actual hours) and keep time/length/priority', () => {
+    const tasks = [task({ seriesId: 's', repeat: 'daily', date: '2026-12-20', time: '07:30', duration: 1.5, priority: 'High', completed: true, moves: 4, actualHours: 2 })];
+    const [c] = L.spawnRepeats(tasks, NOW);
+    assert.deepEqual([c.completed, c.moves, c.actualHours, c.status, c.time, c.duration, c.priority], [false, 0, undefined, 'To Do', '07:30', 1.5, 'High']);
+    assert.notEqual(c.id, tasks[0].id);
+});
+
+test('repeat: a past routine copy is not counted as overdue/unscheduled or offered as "can do now"', () => {
+    const tasks = [task({ seriesId: 's', repeat: 'daily', date: '2026-12-20', time: '' })];
+    assert.equal(L.dayMetrics(tasks, '2026-12-21', NOW).unscheduled, 0);
+    assert.equal(L.focusSnapshot(tasks, NOW).canDo.length, 0);
+});
