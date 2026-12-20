@@ -24,11 +24,16 @@ let state = {
 };
 
 // HOURLY ROW DEFINITIONS
-const HOURLY_SLOTS = [
-    "06:00", "07:00", "08:00", "09:00", "10:00", "11:00", "12:00",
-    "13:00", "14:00", "15:00", "16:00", "17:00", "18:00", "19:00",
-    "20:00", "21:00", "22:00", "23:00"
-];
+// Grid runs 06:00-24:00, or from 00:00 when "Early hours" is on or the day has a task before 06:00 (never hide a task)
+let earlyHours = false;
+try { earlyHours = localStorage.getItem('cf_early') === '1'; } catch (e) {}
+const gridStartHour = () => earlyHours || state.tasks.some(t => t.date === toDateStr(state.currentDate) && t.time && t.time < '06:00') ? 0 : 6;
+const hourlySlots = () => Array.from({ length: 24 - gridStartHour() }, (_, i) => toHHMM((gridStartHour() + i) * 60));
+function toggleEarlyHours() {
+    earlyHours = !earlyHours;
+    try { localStorage.setItem('cf_early', earlyHours ? '1' : '0'); } catch (e) {}
+    renderApp();
+}
 
 // APPLICATION INITS
 window.addEventListener('DOMContentLoaded', () => {
@@ -171,6 +176,7 @@ function renderApp() {
 
     // 5. Instantly align current time indicators
     updateTimeIndicator();
+    document.getElementById('early-toggle').setAttribute('aria-pressed', earlyHours);
 
     renderTaskBoard();
     focusTick();
@@ -197,7 +203,7 @@ function renderCalendarBodyRows() {
     const container = document.getElementById('calendar-body-rows');
     let html = "";
 
-    HOURLY_SLOTS.forEach(hour => {
+    hourlySlots().forEach(hour => {
         const hourId = hour.replace(':', '');
         html += `
             <div class="grid grid-cols-8 border-b border-plain-border dark:border-plain-dark-border min-h-[58px]">
@@ -218,7 +224,7 @@ function renderCalendarBodyRows() {
 function populateTasksIntoCalendarSlots() {
     // Clear cells first
     document.getElementById('slot-allday').innerHTML = "";
-    HOURLY_SLOTS.forEach(hour => {
+    hourlySlots().forEach(hour => {
         const hVal = hour.replace(':', '');
         document.getElementById(`slot-${hVal}`).innerHTML = "";
     });
@@ -340,8 +346,7 @@ function updateTimeIndicator() {
     const hours = now.getHours();
     const minutes = now.getMinutes();
 
-    // Teams hourly grid boundary (06:00 AM to 11:00 PM slot -> spans to 12:00 AM) -> 18 hours total
-    const startHour = 6;
+    const startHour = gridStartHour();
     const endHour = 24;
 
     if (hours < startHour || hours >= endHour) {
@@ -403,7 +408,7 @@ function renderProductivitySidePanel() {
     set('m-overdue', m.overdue); set('m-due-today', m.dueToday); set('m-unscheduled', m.unscheduled);
 
     if (m.next) {
-        const end = toHHMM(Math.min(toMin(m.next.time) + (m.next.duration || 1) * 60, 23 * 60 + 59));
+        const end = toHHMM(Math.min(toMin(m.next.time) + (m.next.duration || 1) * 60, 24 * 60));
         set('m-next', m.next.title);
         set('m-next-when', (m.nextMinutes !== null ? fmtIn(m.nextMinutes) + ' · ' : '') + `${m.next.time}–${end}`);
     } else {
@@ -494,7 +499,7 @@ function openModalForEdit(taskId, draft) {
     document.getElementById('modal-delete-btn').hidden = !!draft;
     document.getElementById('modal-task-id').value = task.id;
     for (const [key, id] of Object.entries(FORM_FIELDS)) document.getElementById(id).value = task[key] ?? '';
-    document.getElementById('form-end').value = task.time ? toHHMM(Math.min(toMin(task.time) + (task.duration || 1) * 60, 23 * 60 + 59)) : '';
+    document.getElementById('form-end').value = task.time ? toHHMM(Math.min(toMin(task.time) + (task.duration || 1) * 60, 24 * 60)) : ''; // 24:00 shows as 00:00, which submit reads as midnight
     document.getElementById('modal-delete-btn').onclick = () => { deleteTaskRecord(task.id); closeModal(); };
 
     document.getElementById('edit-modal-backdrop').classList.remove('pointer-events-none', 'opacity-0');
@@ -845,11 +850,11 @@ function dropOnGrid(e) {
     if (!task) return;
     const rows = document.getElementById('calendar-body-rows');
     const box = rows.getBoundingClientRect(); // on-screen size, so it stays right when the page is zoomed
-    const rowH = box.height / HOURLY_SLOTS.length;
+    const rowH = box.height / hourlySlots().length;
     const y = e.clientY - drag.offset - box.top;
-    const maxSlot = Math.max(0, Math.floor((HOURLY_SLOTS.length - (task.duration || 1)) * 2));
+    const maxSlot = Math.max(0, Math.floor((hourlySlots().length - (task.duration || 1)) * 2));
     const slot = Math.min(Math.max(Math.round(y / rowH * 2), 0), maxSlot); // snap to 30 min
-    moveTask(task, toDateStr(state.currentDate), toHHMM(6 * 60 + slot * 30));
+    moveTask(task, toDateStr(state.currentDate), toHHMM(gridStartHour() * 60 + slot * 30));
     drag = null;
     saveState();
     renderApp();
@@ -925,7 +930,7 @@ function renderPip(s) {
     }
     let head, body;
     if (c) {
-        head = `<div class="lbl">Focusing on</div><div class="title" title="${esc(c.title)}">${esc(c.title)}</div><div class="sub">${c.time}–${toHHMM(Math.min(toMin(c.time) + (c.duration || 1) * 60, 1439))}</div>`;
+        head = `<div class="lbl">Focusing on</div><div class="title" title="${esc(c.title)}">${esc(c.title)}</div><div class="sub">${c.time}–${toHHMM(Math.min(toMin(c.time) + (c.duration || 1) * 60, 24 * 60))}</div>`;
         body = `<div class="row"><button data-act="done" data-id="${c.id}" class="go">✓ Done</button><button data-act="more" data-id="${c.id}" class="y">+15 min</button></div>`;
     } else {
         head = `<div class="lbl">Free time</div><div class="title">${s.canDo.length ? 'Pick one to do now' : 'Take a break ☕'}</div><div class="sub">${s.next ? `${fmtMins(s.gapMins)} until ${s.next.time}` : 'Rest of the day is open'}</div>`;
@@ -1053,7 +1058,7 @@ function setPieFavicon(frac) {
 const ACTIONS = {
     showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, openModalForNew,
     toggleTaskCompletedStatus, deleteTaskRecord, rotAction, openInCalendar, blockTask, autoSchedule, closeModal,
-    blockFromForm, renderCostOfYes, cancelInlineInput, startDragTask,
+    blockFromForm, renderCostOfYes, toggleEarlyHours, cancelInlineInput, startDragTask,
     openModalForEdit: id => openModalForEdit(id), // 2nd param is a draft, not an element
     backdropClose: (el, e) => { if (e.target === el) closeModal(); },
     cellClick: (hour, el, e) => { if (!e.target.closest('.tt-event')) activateCellInput(el, hour); },

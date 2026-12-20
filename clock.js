@@ -1,8 +1,8 @@
-// 24-hour clock-face time picker for <input data-clock> (value HH:MM): pick the hour, then the minutes (5-min steps; type for exact minutes).
+// 24-hour clock-face time picker (two rings, one dial) for <input data-clock> (value HH:MM): pick the hour, then the minutes (5-min steps; type for exact minutes).
 (() => {
 const pad = n => String(n).padStart(2, '0');
 const ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.2"/></svg>';
-const R = 84, C = 110; // number ring radius and face center, in px (face is 220px)
+const R = 84, RI = 54, C = 110; // outer ring (00-11, minutes), inner ring (12-23), face center; face is 220px
 
 const dlg = document.createElement('dialog');
 dlg.className = 'clk';
@@ -10,10 +10,9 @@ dlg.setAttribute('aria-label', 'Pick a time');
 dlg.innerHTML = `<div class="clk-box">
     <div class="clk-head">
         <button type="button" class="clk-seg" data-seg="h" aria-label="Hours"></button><span class="clk-colon">:</span><button type="button" class="clk-seg" data-seg="m" aria-label="Minutes"></button>
-        <div class="clk-ampm"><button type="button" data-ap="0">00–11</button><button type="button" data-ap="1">12–23</button></div>
     </div>
     <div class="clk-face"><div class="clk-hand"><span></span></div><div class="clk-pin"></div>
-        ${Array.from({ length: 12 }, (_, i) => `<button type="button" class="clk-num" style="left:${C + R * Math.sin(i * Math.PI / 6)}px;top:${C - R * Math.cos(i * Math.PI / 6)}px"></button>`).join('')}
+        ${Array.from({ length: 24 }, (_, i) => { const r = i < 12 ? R : RI; return `<button type="button" class="clk-num${i < 12 ? '' : ' in'}" style="left:${C + r * Math.sin(i * Math.PI / 6)}px;top:${C - r * Math.cos(i * Math.PI / 6)}px"></button>`; }).join('')}
     </div>
     <div class="clk-foot"><button type="button" data-act="clear">Clear</button><span></span><button type="button" data-act="cancel">Cancel</button><button type="button" data-act="ok" class="clk-ok">Set time</button></div>
 </div>`;
@@ -27,27 +26,30 @@ function render() {
     $('[data-seg="h"]').textContent = pad(h);
     $('[data-seg="m"]').textContent = pad(m);
     dlg.querySelectorAll('.clk-seg').forEach(b => b.classList.toggle('on', b.dataset.seg === mode));
-    dlg.querySelectorAll('[data-ap]').forEach(b => b.classList.toggle('on', +b.dataset.ap === (h >= 12 ? 1 : 0)));
-    const sel = mode === 'h' ? h % 12 : m / 5; // position 0..12 on the dial (minutes may be between marks)
+    // hours: button i is hour i (outer 00-11, inner 12-23); minutes: outer ring only, button i is i*5 min
+    const sel = mode === 'h' ? h : m / 5; // minutes may sit between marks
     nums.forEach((b, i) => {
-        b.textContent = mode === 'h' ? pad(i + (h >= 12 ? 12 : 0)) : pad(i * 5);
+        b.hidden = mode === 'm' && i >= 12;
+        b.textContent = pad(mode === 'h' ? i : i * 5);
         b.classList.toggle('on', i === sel);
-        b.setAttribute('aria-label', mode === 'h' ? `${i + (h >= 12 ? 12 : 0)} hours` : `${i * 5} minutes`);
+        b.setAttribute('aria-label', mode === 'h' ? `${i} hours` : `${i * 5} minutes`);
     });
-    $('.clk-hand').style.transform = `rotate(${sel * 30}deg)`;
+    const len = mode === 'h' && h >= 12 ? RI : R;
+    Object.assign($('.clk-hand').style, { top: `${C - len}px`, height: `${len}px`, transform: `rotate(${(sel % 12) * 30}deg)` });
 }
 
-// i = dial position 0..11
-function pick(i) {
-    if (mode === 'h') h = (i % 12) + (h >= 12 ? 12 : 0);
+// i = dial position 0..11; inner = the 12-23 ring (hours only)
+function pick(i, inner) {
+    if (mode === 'h') h = (i % 12) + (inner ? 12 : 0);
     else m = (i % 12) * 5;
     render();
 }
 
 function fromPointer(e) {
     const r = $('.clk-face').getBoundingClientRect();
-    const deg = (Math.atan2(e.clientX - (r.left + r.width / 2), (r.top + r.height / 2) - e.clientY) * 180 / Math.PI + 360) % 360;
-    pick(Math.round(deg / 30));
+    const dx = (e.clientX - (r.left + r.width / 2)) * 220 / r.width, dy = ((r.top + r.height / 2) - e.clientY) * 220 / r.height; // in face px, zoom-safe
+    const deg = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
+    pick(Math.round(deg / 30), Math.hypot(dx, dy) < (R + RI) / 2);
 }
 
 let dragging = false;
@@ -55,7 +57,7 @@ $('.clk-face').addEventListener('pointerdown', e => { dragging = true; e.current
 $('.clk-face').addEventListener('pointermove', e => { if (dragging) fromPointer(e); });
 $('.clk-face').addEventListener('pointerup', () => { if (dragging && mode === 'h') { mode = 'm'; render(); } dragging = false; });
 // Keyboard: Enter/Space on a number (pointer clicks are already handled above)
-nums.forEach((b, i) => b.addEventListener('click', e => { if (e.detail === 0) { pick(i); if (mode === 'h') { mode = 'm'; render(); nums[0].focus(); } } }));
+nums.forEach((b, i) => b.addEventListener('click', e => { if (e.detail === 0) { pick(i, i >= 12); if (mode === 'h') { mode = 'm'; render(); nums[0].focus(); } } }));
 
 function close(value) {
     if (value !== undefined && input) {
@@ -72,7 +74,6 @@ dlg.addEventListener('click', e => {
     const b = e.target.closest('button');
     if (!b) return;
     if (b.dataset.seg) { mode = b.dataset.seg; render(); }
-    if (b.dataset.ap) { h = h % 12 + 12 * +b.dataset.ap; render(); }
     if (b.dataset.act === 'ok') close(`${pad(h)}:${pad(m)}`);
     if (b.dataset.act === 'clear') close('');
     if (b.dataset.act === 'cancel') close();

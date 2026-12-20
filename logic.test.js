@@ -94,4 +94,5 @@ test('normalizeTask fills defaults and maps legacy fields', () => {
 test('time formatting survives fractional durations (85 min = 1.4166…h)', () => {
     assert.equal(L.toHHMM(L.toMin('11:50') + (85 / 60) * 60), '13:15');
     assert.equal(L.fmtH(85 / 60), '1.4h');
+    assert.equal(L.toHHMM(24 * 60), '00:00');
 });

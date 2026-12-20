@@ -103,6 +103,9 @@
                         <!-- Saturday, Dec 19, 2026 -->
                     </span>
                     <div class="flex items-center gap-2">
+                        <button id="early-toggle" data-click="toggleEarlyHours" aria-pressed="false" title="Show 00:00–06:00" class="h-7 px-2.5 flex items-center gap-1 border border-plain-border dark:border-plain-dark-border text-xs font-medium text-plain-text-main dark:text-plain-dark-text-main hover:bg-gray-100 dark:hover:bg-plain-dark-border aria-pressed:bg-plain-accent aria-pressed:text-white">
+                            <i data-lucide="sunrise" class="w-3.5 h-3.5"></i> Early hours
+                        </button>
                         <button data-click="openModalForNew" class="h-7 px-2.5 flex items-center gap-1 bg-plain-accent hover:bg-plain-accent-hover text-white text-xs font-medium">
                             <i data-lucide="plus" class="w-3.5 h-3.5"></i> New task
                         </button>
@@ -298,7 +301,7 @@
                     <div><label for="form-status" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Status</label>
                         <select id="form-status" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"><option>Inbox</option><option>To Do</option><option>In Progress</option><option>Completed</option></select></div>
                     <div><label for="form-date" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Date</label><input type="date" id="form-date" required class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
-                    <div><label for="form-time" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Time slot: start</label><input type="text" id="form-time" data-clock inputmode="numeric" placeholder="HH:MM" maxlength="5" pattern="(0[6-9]|1\d|2[0-3]):[0-5]\d" title="24-hour time from 06:00, e.g. 14:30" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
+                    <div><label for="form-time" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Time slot: start</label><input type="text" id="form-time" data-clock inputmode="numeric" placeholder="HH:MM" maxlength="5" pattern="([01]\d|2[0-3]):[0-5]\d" title="24-hour time, e.g. 14:30" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
                     <div><label for="form-end" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Time slot: end</label><input type="text" id="form-end" data-clock inputmode="numeric" placeholder="HH:MM" maxlength="5" pattern="([01]\d|2[0-3]):[0-5]\d" title="24-hour time, e.g. 14:30" data-clock-after="form-time" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
                     <div><label for="form-due" class="block text-[10px] font-bold text-plain-text-muted dark:text-plain-dark-text-muted uppercase mb-1">Due date</label><input type="date" id="form-due" class="w-full h-8 px-2 bg-plain-bg dark:bg-[#222222] border border-plain-border dark:border-plain-dark-border text-xs select-text"></div>
                 </div>
