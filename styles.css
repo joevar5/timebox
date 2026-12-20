@@ -129,3 +129,22 @@ html { zoom: 1.2; }
 @media (prefers-reduced-motion: reduce) {
     .theme-icon-moon, .theme-icon-sun { transition: none; }
 }
+
+/* "joevar" credit: a light sweeps across the name continuously */
+.name-shine {
+    --shine: #0043ce;
+    font-weight: 600;
+    background: linear-gradient(100deg, currentColor 35%, var(--shine) 45%, #7fb2ff 50%, var(--shine) 55%, currentColor 65%) 0 0 / 300% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: name-shine 2.5s linear infinite;
+}
+.dark .name-shine { --shine: #78a9ff; }
+.name-shine:hover { -webkit-text-fill-color: var(--shine); }
+@keyframes name-shine {
+    0% { background-position: 100% 0; }
+    100% { background-position: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .name-shine { animation: none; -webkit-text-fill-color: var(--shine); }
+}

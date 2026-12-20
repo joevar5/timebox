@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "gradient-text",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-20T03:14:55.662Z",
+        "reason": "user requested a light/shine animation on the 'joevar' credit link (.name-shine); sweep is intentional"
+      }
+    ]
+  }
+}
