@@ -56,6 +56,9 @@ input:focus {
 .view-tab { color: #666; }
 .view-tab.active { background: #111; color: #fff; }
 .dark .view-tab.active { background: #eee; color: #111; }
+.m-tab { color: #8d8d8d; }
+.m-tab[aria-current="page"] { color: #0043ce; }
+.dark .m-tab[aria-current="page"] { color: #78a9ff; }
 [hidden] { display: none !important; }
 
 /* ===== Neobrutalist task board ===== */
@@ -111,7 +114,9 @@ input:focus {
 .rot .rot-ask { filter: none; }
 
 /* Page size: bump this to make everything larger or smaller (fonts, icons and spacing scale together) */
-html { zoom: 1.2; }
+@media (min-width: 640px) { html { zoom: 1.2; } } /* phones get no zoom: they need the width */
+/* iOS zooms into any field under 16px when it is focused */
+@media (max-width: 639px) { input, select, textarea { font-size: 16px !important; } }
 
 /* Theme toggle: moon (light mode) spins out as the sun spins in (dark mode) */
 .theme-icon-moon, .theme-icon-sun {

@@ -93,6 +93,7 @@ function showView(view) {
     document.getElementById('day-nav-wrap').hidden = view !== 'timetable';
     document.getElementById('tab-timetable').classList.toggle('active', view === 'timetable');
     document.getElementById('tab-tasks').classList.toggle('active', view === 'tasks');
+    for (const v of ['timetable', 'tasks']) document.getElementById('mtab-' + v).setAttribute('aria-current', view === v ? 'page' : 'false');
     try { localStorage.setItem('cf_view', view); } catch (e) {}
 }
 
@@ -600,13 +601,22 @@ function playSfx(name) {
 }
 const playFunnySound = () => playSfx('funny');
 
-// Bell button: asks permission, then sends a test so you can see it land in macOS Notification Center
+// Android Chrome only shows notifications through a service worker (new Notification() throws there)
+const swReady = navigator.serviceWorker?.register('sw.js').then(() => navigator.serviceWorker.ready).catch(() => null);
+async function notify(body) {
+    const reg = await swReady;
+    if (reg) return reg.showNotification('Timebox', { body, icon: 'favicon.svg', tag: body });
+    new Notification('Timebox', { body });
+}
+
+// Bell button: asks permission, then sends a test so you can see it land in the phone's or Mac's notification center
 async function enableNotifications() {
-    if (!window.Notification) return showToast("This browser doesn't support notifications.");
+    // iPhone/iPad only expose notifications once the site is added to the Home Screen
+    if (!window.Notification) return showToast(/iPhone|iPad/.test(navigator.userAgent) ? 'On iPhone, add Timebox to your Home Screen first (Share → Add to Home Screen), open it from there, then tap the bell.' : "This browser doesn't support notifications.");
     playFunnySound();
     const perm = await Notification.requestPermission();
-    if (perm === 'granted') new Notification('Timebox', { body: "Notifications are on. You'll get due-date reminders here." });
-    else showToast('Notifications are blocked. Allow them for this page in your browser settings, and for your browser in macOS System Settings → Notifications.');
+    if (perm === 'granted') notify("Notifications are on. You'll get due-date reminders here.");
+    else showToast('Notifications are blocked. Allow them for this site in your browser settings (on a Mac, also in System Settings → Notifications).');
 }
 
 // Reminds once per task per day while the page is open.
@@ -620,7 +630,7 @@ function checkDueReminders() {
         const st = dueStatus(t, today);
         if (!st || seen[t.id] === today) continue;
         const text = st === 'overdue' ? `Overdue: "${t.title}" was due ${t.dueDate}` : `Due today: "${t.title}"`;
-        if (window.Notification?.permission === 'granted') new Notification('Timebox', { body: text });
+        if (window.Notification?.permission === 'granted') notify(text);
         else showToast(text);
         seen[t.id] = today;
     }
@@ -816,7 +826,7 @@ function taskCardHtml(t) {
                     <button class="nb-btn text-xs !px-2 !py-0.5" style="background:#ffadad" data-click="rotAction" data-args="${t.id}|drop">Drop</button>
                 </div>` : ''}
             </div>
-            <div class="ml-auto grid grid-cols-[5rem_8.5rem_5rem_3rem] gap-2 [&>button]:w-full [&>button]:text-center [&>button]:whitespace-nowrap [&>button]:px-2">
+            <div class="w-full sm:w-auto ml-auto grid grid-cols-[1fr_1.7fr_1fr_3rem] sm:grid-cols-[5rem_8.5rem_5rem_3rem] gap-2 [&>button]:w-full [&>button]:text-center [&>button]:whitespace-nowrap [&>button]:px-2">
                 ${t.time ? `<button class="nb-btn text-xs" style="background:#bdb2ff" data-click="openInCalendar" data-args="${t.id}"><i data-lucide="calendar" class="w-3.5 h-3.5 inline -mt-0.5"></i> View</button>` : '<span></span>'}
                 ${t.completed ? '<span></span>'
                     : t.time ? `<details class="block-menu relative">
