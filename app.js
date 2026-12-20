@@ -507,6 +507,8 @@ function closeModal() {
 }
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+// the end-time error is set on submit; clear it on edit, or the browser blocks every later submit
+['form-time', 'form-end'].forEach(id => document.getElementById(id).addEventListener('input', () => document.getElementById('form-end').setCustomValidity('')));
 
 function handleModalSubmit(e) {
     e.preventDefault();

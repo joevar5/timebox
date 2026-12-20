@@ -1,4 +1,4 @@
-// Clock-face time picker for <input type="time" data-clock>: pick the hour, then the minutes (5-min steps; type for exact minutes).
+// 24-hour clock-face time picker for <input data-clock> (value HH:MM): pick the hour, then the minutes (5-min steps; type for exact minutes).
 (() => {
 const pad = n => String(n).padStart(2, '0');
 const ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 6.5V12l3.5 2.2"/></svg>';
@@ -10,7 +10,7 @@ dlg.setAttribute('aria-label', 'Pick a time');
 dlg.innerHTML = `<div class="clk-box">
     <div class="clk-head">
         <button type="button" class="clk-seg" data-seg="h" aria-label="Hours"></button><span class="clk-colon">:</span><button type="button" class="clk-seg" data-seg="m" aria-label="Minutes"></button>
-        <div class="clk-ampm"><button type="button" data-ap="0">AM</button><button type="button" data-ap="1">PM</button></div>
+        <div class="clk-ampm"><button type="button" data-ap="0">00–11</button><button type="button" data-ap="1">12–23</button></div>
     </div>
     <div class="clk-face"><div class="clk-hand"><span></span></div><div class="clk-pin"></div>
         ${Array.from({ length: 12 }, (_, i) => `<button type="button" class="clk-num" style="left:${C + R * Math.sin(i * Math.PI / 6)}px;top:${C - R * Math.cos(i * Math.PI / 6)}px"></button>`).join('')}
@@ -24,15 +24,15 @@ const nums = [...dlg.querySelectorAll('.clk-num')];
 let input, h = 9, m = 0, mode = 'h';
 
 function render() {
-    $('[data-seg="h"]').textContent = pad(h % 12 || 12);
+    $('[data-seg="h"]').textContent = pad(h);
     $('[data-seg="m"]').textContent = pad(m);
     dlg.querySelectorAll('.clk-seg').forEach(b => b.classList.toggle('on', b.dataset.seg === mode));
     dlg.querySelectorAll('[data-ap]').forEach(b => b.classList.toggle('on', +b.dataset.ap === (h >= 12 ? 1 : 0)));
     const sel = mode === 'h' ? h % 12 : m / 5; // position 0..12 on the dial (minutes may be between marks)
     nums.forEach((b, i) => {
-        b.textContent = mode === 'h' ? (i || 12) : pad(i * 5);
+        b.textContent = mode === 'h' ? pad(i + (h >= 12 ? 12 : 0)) : pad(i * 5);
         b.classList.toggle('on', i === sel);
-        b.setAttribute('aria-label', mode === 'h' ? `${i || 12} o'clock` : `${i * 5} minutes`);
+        b.setAttribute('aria-label', mode === 'h' ? `${i + (h >= 12 ? 12 : 0)} hours` : `${i * 5} minutes`);
     });
     $('.clk-hand').style.transform = `rotate(${sel * 30}deg)`;
 }
