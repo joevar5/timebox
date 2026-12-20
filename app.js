@@ -94,28 +94,39 @@ function initializeTheme() {
     const storedTheme = localStorage.getItem('cf_plain_theme') || 'light';
     applyTheme(storedTheme);
 
-    document.getElementById('theme-toggle').addEventListener('click', () => {
-        const isDark = document.body.classList.contains('dark');
-        applyTheme(isDark ? 'light' : 'dark');
+    document.getElementById('theme-toggle').addEventListener('click', (e) => {
+        const next = document.body.classList.contains('dark') ? 'light' : 'dark';
+        if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return applyTheme(next);
+        // Percentages, not px: html has CSS zoom, which would skew pixel radii on the transition layer
+        const r = e.currentTarget.getBoundingClientRect();
+        const x = ((e.clientX || r.left + r.width / 2) / innerWidth) * 100;
+        const y = ((e.clientY || r.top + r.height / 2) / innerHeight) * 100;
+        document.startViewTransition(() => applyTheme(next)).ready.then(() => {
+            document.documentElement.animate(
+                { clipPath: [`circle(0% at ${x}% ${y}%)`, `circle(150% at ${x}% ${y}%)`] },
+                { duration: 650, easing: 'cubic-bezier(.65,0,.35,1)', pseudoElement: '::view-transition-new(root)' }
+            );
+        });
     });
 }
 
 function applyTheme(theme) {
     const body = document.body;
     const html = document.documentElement;
-    const icon = document.getElementById('theme-toggle-icon');
-    
+    const toggle = document.getElementById('theme-toggle');
+    const label = theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+    toggle.title = label;
+    toggle.setAttribute('aria-label', label);
+
     if (theme === 'dark') {
         body.classList.remove('theme-light');
         body.classList.add('theme-dark', 'dark');
         html.classList.add('dark');
-        icon.setAttribute('data-lucide', 'sun');
         localStorage.setItem('cf_plain_theme', 'dark');
     } else {
         body.classList.remove('theme-dark', 'dark');
         body.classList.add('theme-light');
         html.classList.remove('dark');
-        icon.setAttribute('data-lucide', 'moon');
         localStorage.setItem('cf_plain_theme', 'light');
     }
     lucide.createIcons();

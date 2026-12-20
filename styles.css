@@ -112,3 +112,20 @@ input:focus {
 
 /* Page size: bump this to make everything larger or smaller (fonts, icons and spacing scale together) */
 html { zoom: 1.2; }
+
+/* Theme toggle: moon (light mode) spins out as the sun spins in (dark mode) */
+.theme-icon-moon, .theme-icon-sun {
+    transform-origin: 12px 12px;
+    transition: transform .6s cubic-bezier(.65,0,.35,1), opacity .35s ease;
+}
+.theme-icon-sun { opacity: 0; transform: rotate(-90deg) scale(.4); }
+.dark .theme-icon-moon { opacity: 0; transform: rotate(90deg) scale(.4); }
+.dark .theme-icon-sun { opacity: 1; transform: none; }
+#theme-toggle:active .theme-icon { transform: scale(.85); transition: transform .1s; }
+
+/* Page-wide circular reveal (clip-path is driven from app.js) */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+
+@media (prefers-reduced-motion: reduce) {
+    .theme-icon-moon, .theme-icon-sun { transition: none; }
+}
