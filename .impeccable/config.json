@@ -11,6 +11,15 @@
         ],
         "createdAt": "2026-12-20T03:14:55.662Z",
         "reason": "user requested a light/shine animation on the 'joevar' credit link (.name-shine); sweep is intentional"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "index.html"
+        ],
+        "createdAt": "2026-12-20T03:20:19.860Z",
+        "reason": "false positive: #view-tasks .nb-board is a full-page background; its inner wrapper has px-4 py-8 (checked by Claude)"
       }
     ]
   }
