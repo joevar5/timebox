@@ -38,8 +38,10 @@ window.addEventListener('DOMContentLoaded', () => {
     showView(localStorage.getItem('cf_view') || 'timetable');
 
     // Set dynamic current time indicator running interval
-    updateTimeIndicator();
-    setInterval(updateTimeIndicator, 30000); // Trigger check every 30 seconds
+    // live clock-driven parts: time line + "Next up · in N min"/stats; also on returning to the tab (background timers are throttled)
+    const liveRedraw = () => { updateTimeIndicator(); renderProductivitySidePanel(); };
+    (function onMinute() { liveRedraw(); setTimeout(onMinute, 60000 - Date.now() % 60000 + 50); })(); // wake just after each :00
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) liveRedraw(); });
     checkDueReminders();
     setInterval(checkDueReminders, 60000); // catches the date rolling over while open
     setInterval(focusTick, 1000); // tab title countdown + floating timer
@@ -900,7 +902,7 @@ function focusTick() {
     // ring + clock tick every second: time left in the block, or time until the next one
     const n = new Date(), secs = c ? s.secsLeft : s.next ? toMin(s.next.time) * 60 - (n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds()) : null;
     const clock = pip.document.getElementById('f-clock');
-    if (clock) clock.textContent = secs === null ? '∞' : secs >= 3600 ? fmtMins(Math.ceil(secs / 60)) : fmtClock(Math.max(0, secs));
+    if (clock) clock.textContent = secs === null ? '∞' : secs >= 3600 ? fmtMins(Math.ceil(secs / 60)).replace(' ', '\n') : fmtClock(Math.max(0, secs)); // hours stack on two lines to fit the ring
     const ring = pip.document.getElementById('f-ring');
     if (ring) ring.style.strokeDashoffset = RING_C * (1 - (c ? pct : 1));
 }
@@ -952,7 +954,7 @@ body.dark { color: #ececf1; background: #0f0f11 radial-gradient(#25252b 1px, tra
 .ring .bg { stroke: #e8dfc0; } .dark .ring .bg { stroke: #2a2a31; }
 .ring .fg { stroke: #5b5fc7; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 .free .ring .fg { stroke: #43d692; }
-.ring span { position: absolute; inset: 0; display: grid; place-items: center; font: 700 15px ui-monospace, monospace; }
+.ring span { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; white-space: pre-line; line-height: 1.05; font: 700 15px/1.05 ui-monospace, monospace; letter-spacing: -.02em; }
 .head { min-width: 0; }
 .lbl { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .6; }
 .title { font-weight: 700; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -975,7 +977,7 @@ button.go { background: #caffbf; } button.y { background: #fdffb6; } button.p { 
 .head { padding-right: 22px; flex: 1; }
 .row { flex-wrap: nowrap; }
 .mini .top { margin: 0; gap: 10px; }
-.mini .ring { width: 46px; height: 46px; }
+.mini .ring { width: 54px; height: 54px; }
 .mini .ring circle { stroke-width: 8; }
 .mini .ring span { font-size: 11px; }
 .mini .title { font-size: 15px; }
