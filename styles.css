@@ -112,6 +112,8 @@ input:focus {
 /* Rot meter: a task pushed ROT_AT+ times wilts until you decide on it */
 .rot { filter: grayscale(.55) sepia(.3); transform: rotate(-.5deg); }
 .nb-card.rot { border-style: dashed; }
+/* filter/transform trap the menu's z-index inside the card, so lift the whole card while it is open */
+.rot:has(.block-menu[open]) { position: relative; z-index: 30; }
 .rot .rot-ask { filter: none; }
 
 /* Page size: bump this to make everything larger or smaller (fonts, icons and spacing scale together) */
