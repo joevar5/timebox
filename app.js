@@ -1,7 +1,7 @@
 // All UI events are wired through data-* attributes and one dispatcher (see ACTIONS at the bottom),
 // so nothing here needs to be global. Pure logic lives in logic.js.
 (() => {
-const { toDateStr, getTodayDateString, normalizeTask, TASK_DEFAULTS, esc, toMin, toHHMM, fmtH,
+const { toDateStr, getTodayDateString, getTomorrowDateString, normalizeTask, TASK_DEFAULTS, esc, toMin, toHHMM, fmtH,
     dueStatus, parseTitleDuration, DAY_WINDOW_H, dayMetrics, busyRanges, findFreeSlot, findNextFreeSlot, isMissed, rollMissedToTomorrow, carryOverPastDays, spawnRepeats, REPEAT_LABELS, dayName,
     ROT_AT, moveTask, HONEST_MIN, honestFactor, padHours, costOfYes, compareTasks, focusSnapshot } = TimeboxLogic;
 
@@ -510,15 +510,35 @@ function openModalForEdit(taskId, draft) {
     document.getElementById('modal-delete-btn').hidden = !!draft;
     document.getElementById('modal-task-id').value = task.id;
     for (const [key, id] of Object.entries(FORM_FIELDS)) document.getElementById(id).value = task[key] ?? '';
+    const due = task.dueDate;
+    showDue(!due ? '' : due === getTodayDateString() ? 'today' : due === getTomorrowDateString() ? 'tomorrow' : 'custom');
     document.getElementById('form-repeat').value = task.seriesId && ruleOf(task) || '';
     document.getElementById('form-until').value = task.seriesId && task.repeatUntil || '';
     document.getElementById('form-end').value = task.time ? toHHMM(Math.min(toMin(task.time) + (task.duration || 1) * 60, 24 * 60)) : ''; // 24:00 shows as 00:00, which submit reads as midnight
+    slotMin = (task.duration || 1) * 60;
     document.getElementById('modal-delete-btn').onclick = () => { deleteTaskRecord(task.id); closeModal(); };
 
     document.getElementById('edit-modal-backdrop').classList.remove('pointer-events-none', 'opacity-0');
     document.getElementById('edit-modal').classList.remove('translate-x-full');
     setTimeout(() => document.getElementById('form-title').focus(), 100);
     lucide.createIcons();
+}
+
+// Due date buttons; the date field itself only shows for a custom date
+function showDue(kind) {
+    document.querySelectorAll('#due-chips button').forEach(b => b.setAttribute('aria-pressed', b.dataset.args === kind));
+    document.getElementById('form-due').hidden = kind !== 'custom';
+}
+
+function setDue(kind, btn) {
+    const input = document.getElementById('form-due');
+    if (kind !== 'custom' && btn.getAttribute('aria-pressed') === 'true') kind = ''; // tap again to clear
+    if (kind !== 'custom') input.value = kind === 'today' ? getTodayDateString() : kind === 'tomorrow' ? getTomorrowDateString() : '';
+    showDue(kind);
+    if (kind === 'custom') {
+        input.focus();
+        try { input.showPicker(); } catch { /* old browser: the field is there to use */ }
+    }
 }
 
 function closeModal() {
@@ -529,6 +549,17 @@ function closeModal() {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 // the end-time error is set on submit; clear it on edit, or the browser blocks every later submit
 ['form-time', 'form-end'].forEach(id => document.getElementById(id).addEventListener('input', () => document.getElementById('form-end').setCustomValidity('')));
+// Setting the start fills in the end: 1h for a new task, else the slot's current length
+let slotMin = 60;
+document.getElementById('form-time').addEventListener('input', e => {
+    if (e.target.value && e.target.validity.valid) document.getElementById('form-end').value = toHHMM(Math.min(toMin(e.target.value) + slotMin, 24 * 60));
+});
+document.getElementById('form-end').addEventListener('input', e => {
+    const start = document.getElementById('form-time');
+    if (!start.value || !start.validity.valid || !e.target.value || !e.target.validity.valid) return;
+    const len = (toMin(e.target.value) || 24 * 60) - toMin(start.value); // 00:00 = midnight
+    if (len > 0) slotMin = len;
+});
 
 function handleModalSubmit(e) {
     e.preventDefault();
@@ -1172,7 +1203,7 @@ function setPieFavicon(frac) {
 const ACTIONS = {
     showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, installApp, openModalForNew,
     toggleTaskCompletedStatus, deleteTaskRecord, rotAction, moveMissedToTomorrow, openInCalendar, blockTask, autoSchedule, closeModal,
-    blockFromForm, renderCostOfYes, toggleEarlyHours, cancelInlineInput, startDragTask,
+    blockFromForm, setDue, renderCostOfYes, toggleEarlyHours, cancelInlineInput, startDragTask,
     openModalForEdit: id => openModalForEdit(id), // 2nd param is a draft, not an element
     backdropClose: (el, e) => { if (e.target === el) closeModal(); },
     cellClick: (hour, el, e) => { if (!e.target.closest('.tt-event')) activateCellInput(el, hour); },

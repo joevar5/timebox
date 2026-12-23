@@ -158,13 +158,22 @@ input:focus {
 }
 
 /* ===== Clock-face time picker (clock.js) ===== */
-.clk-field { position: relative; }
+.clk-field { align-self: start; position: relative; }
 .clk-field input[data-clock] { padding-right: 30px; }
 input[data-clock]::-webkit-calendar-picker-indicator { display: none; }
 .clk-btn { position: absolute; right: 4px; bottom: 4px; width: 24px; height: 24px; display: grid; place-items: center; color: #0043ce; border-radius: 4px; }
 .clk-btn:hover { background: #e5edff; }
 .dark .clk-btn { color: #78a9ff; }
 .dark .clk-btn:hover { background: #1c2a45; }
+
+/* due date: Today / Tomorrow / Custom */
+#due-chips button { height: 32px; min-width: 0; font-size: 11px; font-weight: 500; background: #f9f9f9; border: 1px solid #e5e5e5; }
+#due-chips button + button { margin-left: -1px; }
+#due-chips button:hover { background: #e5edff; }
+#due-chips button[aria-pressed="true"] { background: #0043ce; border-color: #0043ce; color: #fff; }
+.dark #due-chips button { background: #222; border-color: #333; }
+.dark #due-chips button:hover { background: #1c2a45; }
+.dark #due-chips button[aria-pressed="true"] { background: #0043ce; border-color: #0043ce; }
 
 .clk { padding: 0; border: 1px solid #e0e0e0; border-radius: 12px; box-shadow: 0 16px 40px rgba(0,0,0,.22); background: #fff; color: #161616; }
 .clk::backdrop { background: rgba(0,0,0,.35); }
