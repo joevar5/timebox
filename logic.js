@@ -181,6 +181,11 @@ function spawnRepeats(tasks, now = new Date()) {
             if (date <= src.date || (src.repeatUntil && date > src.repeatUntil) || !repeatsOn(rule, src.date, date)) continue;
             const copy = { ...structuredClone(src), id: `rp-${src.seriesId}-${date}`, date, completed: false, status: 'To Do', moves: 0 };
             delete copy.actualHours;
+            if (src.dueDate) { // keep the same gap between day and due date
+                const due = new Date(src.dueDate + 'T00:00');
+                due.setDate(due.getDate() + Math.round((new Date(date + 'T00:00') - new Date(src.date + 'T00:00')) / 864e5));
+                copy.dueDate = toDateStr(due);
+            }
             added.push(copy);
         }
     }
@@ -242,7 +247,35 @@ function focusSnapshot(tasks, now = new Date()) {
     };
 }
 
+// ---------- block all ----------
+const blockTimes = t => { const start = new Date(`${t.date}T${t.time}`); return { start, end: new Date(start.getTime() + (t.duration || 1) * 3600000) }; };
+const utcStamp = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); // 20261221T083000Z
+
+// Open tasks with a time that haven't ended yet, soonest first
+const tasksToBlock = (tasks, now = new Date()) => tasks
+    .filter(t => !t.completed && t.time && blockTimes(t).end > now)
+    .sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`));
+
+// Same task -> same event, so blocking again updates it. Hex, as Google ids only allow a-v and 0-9.
+const blockId = t => 'tb' + [...new TextEncoder().encode(String(t.id))].map(b => b.toString(16).padStart(2, '0')).join('');
+
+// One calendar file holding every task
+function toIcs(tasks, now = new Date()) {
+    const text = s => String(s).replace(/[\\;,]/g, '\\$&').replace(/\r\n|\r|\n/g, '\\n');
+    // lines are capped at 75 bytes; 18 characters is safe even when each takes 4
+    const fold = line => line.length <= 75 && /^[\x20-\x7e]*$/.test(line) ? line : line.match(/.{1,18}/gu).join('\r\n ');
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Timebox//EN',
+        ...tasks.flatMap(t => {
+            const { start, end } = blockTimes(t);
+            return ['BEGIN:VEVENT', `UID:${blockId(t)}@timebox`, `DTSTAMP:${utcStamp(now)}`, `DTSTART:${utcStamp(start)}`, `DTEND:${utcStamp(end)}`,
+                `SUMMARY:${text('Focus: ' + t.title)}`, ...(t.description ? [`DESCRIPTION:${text(t.description)}`] : []),
+                'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'TRIGGER:-PT10M', 'END:VALARM', 'END:VEVENT'];
+        }),
+        'END:VCALENDAR', ''].map(l => l && fold(l)).join('\r\n');
+}
+
 return {
+    blockTimes, tasksToBlock, blockId, toIcs,
     toDateStr, getTodayDateString, getTomorrowDateString, TASK_DEFAULTS, normalizeTask,
     esc, toMin, toHHMM, fmtH, dueStatus, parseTitleDuration, DAY_WINDOW_H, dayMetrics,
     busyRanges, findFreeSlot, isMissed, rollMissedToTomorrow, carryOverPastDays, spawnRepeats, REPEAT_LABELS, freeHoursLeft, findNextFreeSlot, dayName, ROT_AT, moveTask,

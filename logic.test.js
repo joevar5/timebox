@@ -222,8 +222,32 @@ test('repeat: copies are fresh (not done, no rot, no actual hours) and keep time
     assert.notEqual(c.id, tasks[0].id);
 });
 
+test('repeat: the due date moves along with each copy', () => {
+    const due = dueDate => L.spawnRepeats([task({ seriesId: 's', repeat: 'daily', date: '2026-12-20', dueDate })], NOW).slice(0, 2).map(t => t.dueDate);
+    assert.deepEqual(due('2026-12-20'), ['2026-12-21', '2026-12-22']);
+    assert.deepEqual(due('2026-12-22'), ['2026-12-23', '2026-12-24']);
+    assert.deepEqual(due(''), ['', '']);
+});
+
 test('repeat: a past routine copy is not counted as overdue/unscheduled or offered as "can do now"', () => {
     const tasks = [task({ seriesId: 's', repeat: 'daily', date: '2026-12-20', time: '' })];
     assert.equal(L.dayMetrics(tasks, '2026-12-21', NOW).unscheduled, 0);
     assert.equal(L.focusSnapshot(tasks, NOW).canDo.length, 0);
+});
+
+test('block all: open, timed, not yet over, soonest first', () => {
+    const tasks = [task({ id: 'later', date: '2026-12-22', time: '09:00' }), task({ id: 'running', time: '10:00' }), task({ id: 'over', time: '08:00' }),
+        task({ id: 'done', time: '12:00', completed: true }), task({ id: 'untimed' })];
+    assert.deepEqual(L.tasksToBlock(tasks, NOW).map(t => t.id), ['running', 'later']);
+});
+
+test('toIcs: one event per task, text escaped, lines within 75 bytes, stable Google-safe id', () => {
+    const t = task({ id: 'pt-1', title: 'A, b; c\\d ' + '🥀'.repeat(40), description: 'x\ny', time: '23:30', duration: 1.5 });
+    const ics = L.toIcs([t, task({ id: 'pt-2', time: '12:00' })], NOW), flat = ics.replace(/\r\n /g, '');
+    assert.equal(ics.match(/BEGIN:VEVENT/g).length, 2);
+    assert.ok(ics.split('\r\n').every(l => Buffer.byteLength(l) <= 75));
+    assert.ok(flat.includes('SUMMARY:Focus: A\\, b\\; c\\\\d 🥀') && flat.includes('DESCRIPTION:x\\ny'));
+    assert.equal(L.blockTimes(t).end.getTime(), new Date(2026, 11, 22, 1, 0).getTime());
+    assert.match(L.blockId(t), /^[a-v0-9]{5,}$/);
+    assert.notEqual(L.blockId(t), L.blockId({ id: 'pt-2' }));
 });

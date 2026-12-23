@@ -3,7 +3,11 @@
 (() => {
 const { toDateStr, getTodayDateString, getTomorrowDateString, normalizeTask, TASK_DEFAULTS, esc, toMin, toHHMM, fmtH,
     dueStatus, parseTitleDuration, DAY_WINDOW_H, dayMetrics, busyRanges, findFreeSlot, findNextFreeSlot, isMissed, rollMissedToTomorrow, carryOverPastDays, spawnRepeats, REPEAT_LABELS, dayName,
-    ROT_AT, moveTask, HONEST_MIN, honestFactor, padHours, costOfYes, compareTasks, focusSnapshot } = TimeboxLogic;
+    ROT_AT, moveTask, HONEST_MIN, honestFactor, padHours, costOfYes, compareTasks, focusSnapshot,
+    blockTimes, tasksToBlock, blockId, toIcs } = TimeboxLogic;
+
+// Google Cloud OAuth client ID (public, not a secret). While empty, "Block all" gives Google a calendar file instead.
+const GOOGLE_CLIENT_ID = '';
 
 // MOCK INITIAL TASK DATA
 const DEFAULT_TASKS = [
@@ -497,10 +501,10 @@ function renderProductivitySidePanel() {
 const FORM_FIELDS = { title: 'form-title', description: 'form-description', priority: 'form-priority', status: 'form-status',
     date: 'form-date', time: 'form-time', dueDate: 'form-due', notes: 'form-notes' };
 
-// "New task": same drawer, empty form, prefilled with the viewed day and its first free slot
+// "New task": same drawer, empty form, prefilled with the viewed day, its first free slot, and due today
 function openModalForNew() {
     const date = toDateStr(state.currentDate);
-    openModalForEdit(null, normalizeTask({ id: '', title: '', date, time: findFreeSlot(state.tasks, date, 1) || '', duration: 1, completed: false }));
+    openModalForEdit(null, normalizeTask({ id: '', title: '', date, time: findFreeSlot(state.tasks, date, 1) || '', duration: 1, completed: false, dueDate: getTodayDateString() }));
 }
 
 function openModalForEdit(taskId, draft) {
@@ -716,7 +720,7 @@ function checkDueReminders() {
     const before = Object.values(seen).filter(d => d === today).length;
     for (const t of state.tasks) {
         const st = dueStatus(t, today);
-        if (!st || seen[t.id] === today) continue;
+        if (!st || seen[t.id] === today || (t.seriesId && t.date < today)) continue; // a past day's routine copy is just skipped
         const text = st === 'overdue' ? `Overdue: "${t.title}" was due ${t.dueDate}` : `Due today: "${t.title}"`;
         if (window.Notification?.permission === 'granted') notify(text);
         else showToast(text);
@@ -908,6 +912,65 @@ function blockTask(taskId, kind) {
     window.open(BLOCK_URLS[kind](state.tasks.find(t => t.id === taskId)), '_blank', 'noopener');
 }
 
+// ---------- block all ----------
+function blockAll(kind) {
+    document.querySelectorAll('details.block-menu[open]').forEach(d => d.open = false);
+    const tasks = tasksToBlock(state.tasks);
+    if (!tasks.length) return showToast('Nothing to block: no upcoming tasks with a time.');
+    if (kind === 'google' && GOOGLE_CLIENT_ID) return postAllToGoogle(tasks);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([toIcs(tasks)], { type: 'text/calendar' }));
+    a.download = kind === 'google' ? 'Timebox Google.ics' : 'Timebox Outlook.ics';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    showToast(kind === 'google'
+        ? `File with ${tasks.length} block(s) downloaded. In Google Calendar: Settings → Import & export → choose the file.`
+        : `File with ${tasks.length} block(s) downloaded. In Outlook's calendar: Add calendar → Upload from file. Teams shows the same calendar.`);
+}
+
+// Loaded up front: the sign-in popup must open straight from the click
+if (GOOGLE_CLIENT_ID) document.head.append(Object.assign(document.createElement('script'), { src: 'https://accounts.google.com/gsi/client', async: true }));
+let googleToken = null; // { value, expires }: memory only, lasts about an hour
+let googlePosting = false;
+
+function postAllToGoogle(tasks) {
+    if (googleToken?.expires > Date.now()) return sendToGoogle(tasks);
+    if (!window.google?.accounts?.oauth2) return showToast('Google sign-in has not loaded. Check your connection and try again.');
+    google.accounts.oauth2.initTokenClient({
+        client_id: GOOGLE_CLIENT_ID,
+        scope: 'https://www.googleapis.com/auth/calendar.events',
+        callback: r => {
+            if (!r.access_token) return showToast('Google sign-in did not finish. Nothing was added.');
+            googleToken = { value: r.access_token, expires: Date.now() + (r.expires_in - 60) * 1000 };
+            sendToGoogle(tasks);
+        },
+        error_callback: () => showToast('Google sign-in was closed or blocked. Nothing was added.'),
+    }).requestAccessToken();
+}
+
+async function sendToGoogle(tasks) {
+    if (googlePosting) return;
+    googlePosting = true;
+    const url = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
+    const call = (method, path, body) => fetch(url + path, { method, body: JSON.stringify(body),
+        headers: { Authorization: `Bearer ${googleToken.value}`, 'Content-Type': 'application/json' } });
+    let done = 0, status = 0;
+    try {
+        for (const t of tasks) {
+            const { start, end } = blockTimes(t), id = blockId(t);
+            const event = { summary: `Focus: ${t.title}`, description: t.description || '', start: { dateTime: start.toISOString() }, end: { dateTime: end.toISOString() } };
+            let r = await call('POST', '', { id, ...event });
+            if (r.status === 409) r = await call('PATCH', `/${id}`, { ...event, status: 'confirmed' }); // already there (or deleted there): update it
+            if (!r.ok) { status = r.status; break; }
+            done++;
+        }
+    } catch { status = 'no connection'; }
+    googlePosting = false;
+    if (status === 401) googleToken = null; // sign in again next time
+    showToast(status ? `Google Calendar: ${done} of ${tasks.length} blocked, then it stopped (${status}). Try again; nothing gets added twice.`
+        : `${done} block(s) are in your Google Calendar.`);
+}
+
 const PRIORITY_COLORS = { Urgent: '#ffadad', High: '#ffd6a5', Medium: '#fdffb6', Low: '#caffbf' };
 
 // Board sections, in display order; compareTasks already sorts tasks into this order
@@ -926,6 +989,9 @@ function renderTaskBoard() {
     const next = {};
     for (const t of state.tasks) if (t.seriesId && t.date >= today && !(next[t.seriesId]?.date <= t.date)) next[t.seriesId] = t;
     const list = state.tasks.filter(t => !t.seriesId || next[t.seriesId] === t).sort(compareTasks);
+    const blockable = tasksToBlock(state.tasks).length;
+    document.getElementById('block-all').hidden = !blockable;
+    document.getElementById('block-all-count').textContent = blockable;
     const html = SECTIONS.map(sec => {
         const items = list.filter(t => sectionOf(t) === sec.key);
         return items.length ? `
@@ -1203,7 +1269,7 @@ function setPieFavicon(frac) {
 const ACTIONS = {
     showView, navigateDay, jumpToToday, openFocusWindow, enableNotifications, installApp, openModalForNew,
     toggleTaskCompletedStatus, deleteTaskRecord, rotAction, moveMissedToTomorrow, openInCalendar, blockTask, autoSchedule, closeModal,
-    blockFromForm, setDue, renderCostOfYes, toggleEarlyHours, cancelInlineInput, startDragTask,
+    blockFromForm, blockAll, setDue, renderCostOfYes, toggleEarlyHours, cancelInlineInput, startDragTask,
     openModalForEdit: id => openModalForEdit(id), // 2nd param is a draft, not an element
     backdropClose: (el, e) => { if (e.target === el) closeModal(); },
     cellClick: (hour, el, e) => { if (!e.target.closest('.tt-event')) activateCellInput(el, hour); },
